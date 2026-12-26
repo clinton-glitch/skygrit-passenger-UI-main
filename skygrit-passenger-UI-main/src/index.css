@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+@font-face { font-family: "Lato"; font-weight: 400; font-display: swap; src: url("./assets/fonts/lato-normal.woff2") format("woff2"); }
+@font-face { font-family: "Lato"; font-weight: 500; font-display: swap; src: url("./assets/fonts/lato-medium.woff2") format("woff2"); }
+@font-face { font-family: "Lato"; font-weight: 600; font-display: swap; src: url("./assets/fonts/lato-semibold.woff2") format("woff2"); }
+@font-face { font-family: "Lato"; font-weight: 700; font-display: swap; src: url("./assets/fonts/lato-bold.woff2") format("woff2"); }
+
+/* These colour names were already used across the pages but never defined,
+   which left some buttons white on white. Values come from the Figma file. */
+@theme {
+  --font-sans: "Lato", system-ui, sans-serif;
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-300: #8fb0e6;
+  --color-brand-600: #0d47a1;
+  --color-brand-700: #0d47a1;
+  --color-brand-800: #0a3880;
+  --color-surface: #f8faff;
+  --color-surface-alt: #e0e7ff;
+  --color-slate-400: #64748b;
+}
+
+@utility focus-ring {
+  &:focus-visible { outline: 2px solid var(--color-brand-700); outline-offset: 2px; }
+}
+
+@layer base {
+  body { font-family: var(--font-sans); background: var(--color-surface); }
+  button:not(:disabled), select:not(:disabled) { cursor: pointer; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; }
+}
+@media print {
+  .no-print { display: none !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
