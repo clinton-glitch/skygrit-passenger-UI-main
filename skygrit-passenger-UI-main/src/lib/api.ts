@@ -9,11 +9,14 @@ import {
   passengers,
   proposedFlight,
   rebookOptions,
-  refundMethodOptions,
+  refundRules,
+  ticketPrice,
+  voucherBonus,
 } from "../mockData/DashboardData";
 import type {
   CompensationSubmissionResult,
   HotelBookingResult,
+  RefundCheck,
   RefundMethodId,
   RefundSubmissionResult,
   RequestDetail,
@@ -51,6 +54,28 @@ function addRequest(request: Pick<RequestDetail, "type" | "subtitle" | "referenc
   ];
 }
 
+/* Checks a refund reason against the refund rules and works out what the passenger can get. */
+function checkReason(reason: string): RefundCheck {
+  const rule = refundRules.find((r) => r.reason === reason);
+  if (!rule) throw new Error("Please choose a reason for your refund.");
+  const { share } = rule;
+  const amount = share === null ? null : Math.round(ticketPrice * share);
+  const found = share === null
+    ? { outcome: "review" as const, title: "Our team needs to review this request", message: "Tell us what happened in the message box below. We will confirm your refund amount by email after the review.", subtitle: "Refund Under Review" }
+    : share === 1
+      ? { outcome: "full" as const, title: "You can get a full refund", message: "This reason qualifies for the full price of your ticket.", subtitle: "Full Ticket Refund" }
+      : { outcome: "partial" as const, title: "You can get a partial refund", message: `For this reason, the refund is ${share * 100}% of your ticket price.`, subtitle: "Partial Ticket Refund" };
+  return {
+    reason,
+    ...found,
+    needsMessage: share === null,
+    methods: [
+      { id: "original", title: "Original Payment Method", description: "Receive your refund to your Visa ending in 4242. Processing typically takes 5-7 business days depending on your bank.", amount },
+      { id: "voucher", title: "Skygrit Travel Voucher", description: "Receive travel credits instantly via email. Valid for 12 months for any future Skygrit flight booking.", amount: amount === null ? null : Math.round(amount * (1 + voucherBonus)), bonusLabel: `+${voucherBonus * 100}% Bonus` },
+    ],
+  };
+}
+
 export const api = {
   getCurrentUser: () => delay(currentUser),
   getBooking: () => delay(booking),
@@ -60,7 +85,8 @@ export const api = {
   getStay: () => delay(accommodationStay),
   getPassengers: () => delay(passengers),
   getCompensationOptions: () => delay(compensationOptions),
-  getRefundMethodOptions: () => delay(refundMethodOptions),
+  getRefundReasons: () => delay(refundRules.map((r) => r.reason)),
+  checkRefundReason: async (reason: string) => delay(checkReason(reason), 900),
   getActiveRequests: () => delay(requests),
 
   acceptProposedFlight: (flightId: string) => delay({ success: true, flightId }, 500),
@@ -84,7 +110,7 @@ export const api = {
     return delay({ success: true, result }, 500);
   },
 
-  submitRefundRequest: (payload: {
+  submitRefundRequest: async (payload: {
     method: RefundMethodId;
     email: string;
     reason: string;
@@ -93,14 +119,15 @@ export const api = {
     proof?: { name: string; size: string };
     documents?: { name: string; size: string }[];
   }) => {
-    const method = refundMethodOptions.find((m) => m.id === payload.method) ?? refundMethodOptions[0];
+    const check = checkReason(payload.reason);
+    const method = check.methods.find((m) => m.id === payload.method) ?? check.methods[0];
     const trackingId = `REF-${code(5)}`;
     const result: RefundSubmissionResult = { id: trackingId, trackingId, method: method.id, methodLabel: method.title, amount: method.amount, email: payload.email };
     addRequest({
       type: "Refund",
-      subtitle: "Full Ticket Refund",
+      subtitle: check.subtitle,
       referenceId: trackingId,
-      amount: method.amount,
+      amount: method.amount ?? 0,
       email: payload.email,
       reason: payload.reason,
       methodLabel: method.id === "original" ? "Original Payment (Visa **4242)" : method.title,

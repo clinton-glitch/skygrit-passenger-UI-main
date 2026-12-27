@@ -22,7 +22,7 @@ function WithNavbar() {
   const navigate = useNavigate();
   return (
     <>
-      <Navbar userName={currentUser.name} pnr={currentUser.pnr} onSignOut={() => navigate("/")} />
+      <Navbar userName={currentUser.name} pnr={currentUser.pnr} onSignOut={() => navigate("/login")} />
       <Outlet />
     </>
   );
@@ -36,6 +36,7 @@ function App() {
     <div className="min-h-screen bg-surface text-slate-900">
       <Routes>
         <Route path="/" element={<Login />} />
+        <Route path="/login" element={<Login />} />
         <Route element={<WithNavbar />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/alternative-flight" element={<ReviewAlternativeFlightPage />} />

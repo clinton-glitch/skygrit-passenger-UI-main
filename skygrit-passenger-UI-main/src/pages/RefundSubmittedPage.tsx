@@ -5,7 +5,7 @@ import PageContainer from "../components/PageContainer";
 import EmptyPage from "../components/Atoms/EmptyPage";
 import ErrorNote from "../components/Atoms/ErrorNote";
 import { api } from "../lib/api";
-import { naira } from "../lib/brand";
+import { refundAmountText } from "../lib/brand";
 import type { RefundSubmissionResult } from "../types/dashboardTypes";
 
 export default function RefundSubmittedPage() {
@@ -62,7 +62,7 @@ export default function RefundSubmittedPage() {
               </div>
               <div className="flex items-center justify-between">
                 <dt className="text-slate-500">Total Amount</dt>
-                <dd className="font-semibold text-brand-700">{naira(result.amount)}</dd>
+                <dd className="font-semibold text-brand-700">{refundAmountText(result.amount)}</dd>
               </div>
               <div className="flex items-center justify-between">
                 <dt className="text-slate-500">Email Destination</dt>

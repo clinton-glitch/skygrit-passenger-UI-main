@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import PageContainer from "../components/PageContainer";
 import BackLink from "../components/Atoms/BackLink";
@@ -7,35 +8,31 @@ import StatusBadge from "../components/Atoms/StatusBadge";
 import LoadingState from "../components/Atoms/LoadingState";
 import RadioSelectCard from "../components/RadioSelectCard";
 import { api } from "../lib/api";
-import { naira } from "../lib/brand";
+import { refundAmountText } from "../lib/brand";
 import { useLoad } from "../lib/useLoad";
 import ErrorNote from "../components/Atoms/ErrorNote";
 import FileDrop from "../components/FileDrop";
 import type { PickedFile } from "../components/FileDrop";
-import type { Booking, CurrentUser, RefundMethodId, RefundMethodOption } from "../types/dashboardTypes";
-
-const REFUND_REASONS = [
-  "Flight Cancelled by Airline",
-  "Flight Delayed",
-  "Schedule Change",
-  "Personal / Medical Reasons",
-  "Other",
-];
+import type { Booking, CurrentUser, RefundCheck, RefundMethodId } from "../types/dashboardTypes";
 
 export default function RequestRefundPage() {
   const { data, error, reload } = useLoad(async () => {
-    const [booking, methods, user] = await Promise.all([api.getBooking(), api.getRefundMethodOptions(), api.getCurrentUser()]);
-    return { booking, methods, user };
+    const [booking, reasons, user] = await Promise.all([api.getBooking(), api.getRefundReasons(), api.getCurrentUser()]);
+    return { booking, reasons, user };
   });
   if (!data) return <PageContainer><LoadingState label="Loading your refund details..." error={error} onRetry={reload} /></PageContainer>;
   return <RefundForm {...data} />;
 }
 
-function RefundForm({ booking, methods, user }: { booking: Booking; methods: RefundMethodOption[]; user: CurrentUser }) {
+function RefundForm({ booking, reasons, user }: { booking: Booking; reasons: string[]; user: CurrentUser }) {
   const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
   const [failed, setFailed] = useState("");
-  const [reason, setReason] = useState(REFUND_REASONS[0]);
+  const [reason, setReason] = useState("");
+  const [check, setCheck] = useState<RefundCheck | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [checkFailed, setCheckFailed] = useState("");
+  const latest = useRef(0);
   const [selectedMethod, setSelectedMethod] = useState<RefundMethodId>("original");
   const [email, setEmail] = useState(user.email);
   const [payer, setPayer] = useState<"passenger" | "third-party">("passenger");
@@ -43,7 +40,26 @@ function RefundForm({ booking, methods, user }: { booking: Booking; methods: Ref
   const [documents, setDocuments] = useState<PickedFile[]>([]);
   const [message, setMessage] = useState("");
 
+  /* The amount and the rest of the form stay hidden until the reason has been checked. */
+  async function chooseReason(next: string) {
+    const turn = ++latest.current; // ignore a slow answer for a reason that has since changed
+    setReason(next);
+    setCheck(null);
+    setCheckFailed("");
+    setFailed("");
+    setChecking(true);
+    try {
+      const found = await api.checkRefundReason(next);
+      if (turn === latest.current) setCheck(found);
+    } catch (e) {
+      if (turn === latest.current) setCheckFailed((e as Error).message);
+    }
+    if (turn === latest.current) setChecking(false);
+  }
+
   async function handleSubmit() {
+    if (!check) return;
+    if (check.needsMessage && !message.trim()) return setFailed("Please tell us what happened in the message box.");
     if (!/^\S+@\S+\.\S+$/.test(email)) return setFailed("Please enter a valid email address.");
     if (payer === "third-party" && !proof.length) return setFailed("Please add the acknowledgement letter or proof of payment.");
     setSubmitting(true);
@@ -58,7 +74,7 @@ function RefundForm({ booking, methods, user }: { booking: Booking; methods: Ref
   }
 
   const flight = booking.originalFlight;
-  const selectedTotal = methods.find((m) => m.id === selectedMethod)?.amount ?? 0;
+  const selectedTotal = check?.methods.find((m) => m.id === selectedMethod)?.amount ?? null;
 
   return (
     <PageContainer>
@@ -68,18 +84,12 @@ function RefundForm({ booking, methods, user }: { booking: Booking; methods: Ref
         <div>
           <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">Request Refund</h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-500 sm:text-base">
-            Review your details and select your preferred refund method for flight {flight.flightNumber}.
+            Tell us why you want a refund for flight {flight.flightNumber}. We will check it and show what you can get.
           </p>
         </div>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_1fr]">
           <div className="space-y-6">
-            <StatusBanner
-              tone="info"
-              title="Refund Policy Information"
-              message="You can cancel your refund request within 48 hours of submission. Once processed, you will receive a unique Tracking ID to monitor the status of your refund."
-            />
-
             <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
               <h2 className="text-base font-bold text-slate-900">Disrupted Flight Information</h2>
               <dl className="mt-4 grid grid-cols-2 gap-4 rounded-lg bg-slate-50 p-4 text-sm sm:grid-cols-3">
@@ -103,32 +113,62 @@ function RefundForm({ booking, methods, user }: { booking: Booking; methods: Ref
             </div>
 
             <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-              <h2 className="text-base font-bold text-slate-900">Reason for Refund</h2>
-              <p className="mt-1 text-sm text-slate-500">Please select the reason you are requesting a refund.</p>
+              <h2 className="text-base font-bold text-slate-900"><label htmlFor="refund-reason">Reason for Refund</label></h2>
+              <p id="refund-reason-hint" className="mt-1 text-sm text-slate-500">Choose a reason to see your refund amount and options.</p>
               <select
+                id="refund-reason"
+                aria-describedby="refund-reason-hint"
                 value={reason}
-                onChange={(e) => setReason(e.target.value)}
+                disabled={submitting}
+                onChange={(e) => chooseReason(e.target.value)}
                 className="focus-ring mt-4 w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-800"
               >
-                {REFUND_REASONS.map((r) => (
+                <option value="" disabled>Select a reason</option>
+                {reasons.map((r) => (
                   <option key={r} value={r}>
                     {r}
                   </option>
                 ))}
               </select>
+              <div role="status">
+                {checking && (
+                  <p className="mt-4 flex items-center gap-2 text-sm font-medium text-slate-600">
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    Checking what you can get...
+                  </p>
+                )}
+                {check && (
+                  <div className="mt-4">
+                    <StatusBanner tone={check.outcome === "full" ? "info" : "warning"} title={check.title} message={check.message} />
+                  </div>
+                )}
+              </div>
+              {checkFailed && (
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  <ErrorNote>{checkFailed}</ErrorNote>
+                  <button type="button" onClick={() => chooseReason(reason)} className="focus-ring rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50">Try again</button>
+                </div>
+              )}
             </div>
+
+            {check && <>
+            <StatusBanner
+              tone="info"
+              title="Refund Policy Information"
+              message="You can cancel your refund request within 48 hours of submission. Once processed, you will receive a unique Tracking ID to monitor the status of your refund."
+            />
 
             <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
               <h2 className="text-base font-bold text-slate-900">Refund Options</h2>
               <div className="mt-4 space-y-4">
-                {methods.map((method) => (
+                {check.methods.map((method) => (
                   <RadioSelectCard
                     key={method.id}
                     selected={selectedMethod === method.id}
                     onSelect={() => setSelectedMethod(method.id)}
                     title={method.title}
                     description={method.description}
-                    valueLabel={naira(method.amount)}
+                    valueLabel={refundAmountText(method.amount)}
                     badge={method.bonusLabel}
                   />
                 ))}
@@ -182,7 +222,7 @@ function RefundForm({ booking, methods, user }: { booking: Booking; methods: Ref
                 </div>
               )}
               <div>
-                <label htmlFor="refund-message" className="text-sm font-semibold text-slate-900">Message to Refund Team</label>
+                <label htmlFor="refund-message" className="text-sm font-semibold text-slate-900">Message to Refund Team{check.needsMessage && " *"}</label>
                 <textarea id="refund-message" rows={5} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Describe your situation or provide any additional context that may help process your refund..." className="focus-ring mt-2 w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800 placeholder:text-slate-500" />
                 <p className="text-right text-xs text-slate-500">{message.length} characters</p>
               </div>
@@ -210,9 +250,10 @@ function RefundForm({ booking, methods, user }: { booking: Booking; methods: Ref
                 {submitting ? "Submitting..." : "Submit Refund Request"}
               </button>
             </div>
+            </>}
           </div>
 
-          <aside className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 lg:sticky lg:top-24 lg:self-start">
+          {check && <aside className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 lg:sticky lg:top-24 lg:self-start">
             <h2 className="text-base font-bold text-slate-900">Flight Summary</h2>
 
             <div className="mt-4 flex items-center justify-between">
@@ -246,9 +287,9 @@ function RefundForm({ booking, methods, user }: { booking: Booking; methods: Ref
 
             <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
               <p className="text-sm font-bold text-slate-900">Total Refund</p>
-              <p className="text-lg font-bold text-brand-700">{naira(selectedTotal)}</p>
+              <p className="text-lg font-bold text-brand-700">{refundAmountText(selectedTotal)}</p>
             </div>
-          </aside>
+          </aside>}
         </div>
       </div>
     </PageContainer>

@@ -6,7 +6,6 @@ import LoadingState from "../components/Atoms/LoadingState";
 import PassengersRebooked from "../components/PassengersRebooked";
 import { RebookDetails } from "../components/RebookFlightCards";
 import { api } from "../lib/api";
-import { brand } from "../lib/brand";
 import { useLoad } from "../lib/useLoad";
 
 export default function RebookingConfirmed() {
@@ -30,7 +29,7 @@ export default function RebookingConfirmed() {
           </div>
         </div>
         <div className="flex flex-col gap-2 rounded-xl border border-brand-700 bg-brand-100 p-7 font-semibold text-brand-700">
-          <span className="text-sm uppercase">Booking Reference{brand.refShort === "PNR" && " (PNR)"}</span>
+          <span className="text-sm uppercase">Booking Reference (PNR)</span>
           <span className="text-4xl">{data.user.pnr}</span>
         </div>
         <div className="text-left"><RebookDetails heading="Confirmed Itinerary" selectedFlight={data.flight} /></div>

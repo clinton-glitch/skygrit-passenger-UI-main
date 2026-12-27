@@ -107,8 +107,20 @@ export interface RefundMethodOption {
   id: RefundMethodId;
   title: string;
   description: string;
-  amount: number;
+  /* null means staff set the amount after a review. */
+  amount: number | null;
   bonusLabel?: string;
+}
+
+/* What the system finds when it checks a refund reason. */
+export interface RefundCheck {
+  reason: string;
+  outcome: "full" | "partial" | "review";
+  title: string;
+  message: string;
+  subtitle: string;
+  needsMessage: boolean;
+  methods: RefundMethodOption[];
 }
 
 export interface RefundSubmissionResult {
@@ -116,7 +128,7 @@ export interface RefundSubmissionResult {
   trackingId: string;
   method: RefundMethodId;
   methodLabel: string;
-  amount: number;
+  amount: number | null;
   email: string;
 }
 

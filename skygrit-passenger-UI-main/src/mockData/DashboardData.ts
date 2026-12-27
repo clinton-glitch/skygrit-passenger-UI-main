@@ -5,7 +5,6 @@ import type {
   Flight,
   Hotel,
   Passenger,
-  RefundMethodOption,
   RequestDetail,
 } from "../types/dashboardTypes";
 
@@ -183,25 +182,18 @@ export const activeRequests: RequestDetail[] = [
   },
 ];
 
-export const refundAmount = 610000;
-export const refundVoucherAmount = 671000;
+/* What was paid for the ticket. Refund amounts are worked out from this. */
+export const ticketPrice = 610000;
+export const voucherBonus = 0.1;
 
-export const refundMethodOptions: RefundMethodOption[] = [
-  {
-    id: "original",
-    title: "Original Payment Method",
-    description:
-      "Receive a full refund to your Visa ending in 4242. Processing typically takes 5-7 business days depending on your bank.",
-    amount: refundAmount,
-  },
-  {
-    id: "voucher",
-    title: "Skygrit Travel Voucher",
-    description:
-      "Receive travel credits instantly via email. Valid for 12 months for any future Skygrit flight booking.",
-    amount: refundVoucherAmount,
-    bonusLabel: "+10% Bonus",
-  },
+/* Sample refund rules, one for each reason. Replace these with the airline's own policy.
+   share is the part of the ticket price that is refunded. null means staff decide. */
+export const refundRules: { reason: string; share: number | null }[] = [
+  { reason: "Flight Cancelled by Airline", share: 1 },
+  { reason: "Flight Delayed", share: 1 },
+  { reason: "Schedule Change", share: 1 },
+  { reason: "Personal / Medical Reasons", share: 0.5 },
+  { reason: "Other", share: null },
 ];
 
 export const accommodationStay: AccommodationStay = {

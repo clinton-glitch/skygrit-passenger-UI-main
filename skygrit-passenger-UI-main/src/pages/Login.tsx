@@ -33,8 +33,8 @@ const Login = () => {
 
             <form className="mt-8 flex flex-col gap-5" onSubmit={handleLogin}>
               <div>
-                <label htmlFor="pnr" className="mb-2 block font-medium">{brand.refLabel} *</label>
-                <input id="pnr" className={field} type="text" autoComplete="off" autoCapitalize="characters" value={pnr} placeholder={brand.refPlaceholder} required onChange={(e) => setPnr(e.target.value)} />
+                <label htmlFor="pnr" className="mb-2 block font-medium">PNR/Ticket Number *</label>
+                <input id="pnr" className={field} type="text" autoComplete="off" autoCapitalize="characters" value={pnr} placeholder="Enter PNR/ticket number" required onChange={(e) => setPnr(e.target.value)} />
               </div>
               <div>
                 <label htmlFor="lastname" className="mb-2 block font-medium">Last Name *</label>

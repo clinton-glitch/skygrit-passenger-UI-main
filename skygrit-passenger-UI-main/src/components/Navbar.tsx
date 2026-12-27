@@ -35,7 +35,7 @@ export default function Navbar({ userName, pnr, onSignOut }: NavbarProps) {
           <div className="text-right leading-tight">
             <p className="text-sm font-semibold text-slate-900">{userName}</p>
             <p className="mt-0.5 inline-block rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
-              {brand.refShort}: {pnr}
+              PNR: {pnr}
             </p>
           </div>
           <button
@@ -69,7 +69,7 @@ export default function Navbar({ userName, pnr, onSignOut }: NavbarProps) {
               <div className="border-b border-slate-100 px-4 py-3">
                 <p className="text-sm font-semibold text-slate-900">{userName}</p>
                 <p className="mt-1 inline-block rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
-                  {brand.refShort}: {pnr}
+                  PNR: {pnr}
                 </p>
               </div>
               <button
