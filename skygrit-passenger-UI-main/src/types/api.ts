@@ -2,7 +2,7 @@
 export type Category = "REFUND" | "REBOOKING" | "REPROTECTION" | "ACCOMMODATION" | "COMPENSATION";
 export type DisruptionType = "CANCELLATION" | "DELAY" | "SCHEDULE_CHANGE" | "MISSED_CONNECTION" | "DENIED_BOARDING";
 export type Channel = "EMAIL" | "SMS" | "WHATSAPP";
-export type Status = "PENDING" | "IN_PROGRESS" | "REVIEW" | "APPROVED" | "PROCESSING" | "SUCCESSFUL" | "FAILED" | "DECLINED";
+export type Status = "PENDING" | "IN_PROGRESS" | "REVIEW" | "APPROVED" | "PROCESSING" | "SUCCESSFUL" | "FAILED" | "DECLINED" | "CANCELLED";
 
 export interface DisruptedFlight { flightNumber: string; departureAirport: string; arrivalAirport: string; scheduledDeparture: string; disruptionType: DisruptionType; disruptionReason?: string | null; cabinType?: string | null }
 export interface Profile {

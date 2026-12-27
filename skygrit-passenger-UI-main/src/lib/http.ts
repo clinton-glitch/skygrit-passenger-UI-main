@@ -63,6 +63,17 @@ export async function http<T>(path: string, init: RequestInit = {}): Promise<T> 
   if (!res.ok) throw await failure(res);
   return ((await res.json()) as { response: T }).response;
 }
+/* For endpoints the server may not have yet. It answers those with 401 or 404, which must not sign the passenger out.
+   Returns null when the endpoint is missing, and remembers that until the page is refreshed. */
+const missing = new Set<string>();
+export async function optional<T>(path: string, init: RequestInit = {}): Promise<T | null> {
+  const name = path.split("?")[0].replace(/REQ-[^/]+/, "");
+  if (missing.has(name)) return null;
+  const res = await call(path, init);
+  if ([401, 404, 405, 501].includes(res.status)) { missing.add(name); return null; }
+  if (!res.ok) throw await failure(res);
+  return ((await res.json()) as { response: T }).response;
+}
 export async function download(path: string) {
   const res = await call(path, {});
   if (!res.ok) throw await failure(res);

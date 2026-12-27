@@ -6,10 +6,12 @@ import DashboardPage from "./pages/Dashboard";
 import Login from "./pages/Login";
 import RequestOptionPage from "./pages/RequestOption";
 import RequestStatusPage, { LatestRequest } from "./pages/RequestStatus";
+import { RebookOptions } from "./pages/RebookFlight";
+import RequestAccommodationPage from "./pages/RequestAccommodation";
+import ReviewAlternativeFlightPage from "./pages/ReviewProposedFlight";
+import ReviewSelectedFlightPage from "./pages/ReviewSelectedFlight";
 import { api } from "./lib/api";
 import { endSession, getSession } from "./lib/http";
-import { OPTION } from "./lib/words";
-import type { Category } from "./types/api";
 
 /* Every page here needs a signed-in passenger. */
 function SignedIn() {
@@ -40,7 +42,12 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route element={<SignedIn />}>
           <Route path="/dashboard" element={<DashboardPage />} />
-          {(Object.keys(OPTION) as Category[]).map((c) => <Route key={c} path={OPTION[c].path} element={<RequestOptionPage key={c} category={c} />} />)}
+          <Route path="/alternative-flight" element={<ReviewAlternativeFlightPage />} />
+          <Route path="/rebook" element={<RebookOptions />} />
+          <Route path="/rebook/:flightId" element={<ReviewSelectedFlightPage />} />
+          <Route path="/accommodation" element={<RequestAccommodationPage />} />
+          <Route path="/refund" element={<RequestOptionPage key="refund" category="REFUND" />} />
+          <Route path="/compensation" element={<RequestOptionPage key="compensation" category="COMPENSATION" />} />
           <Route path="/confirm" element={<ConfirmCodePage />} />
           <Route path="/requests/:reference" element={<RequestStatusPage />} />
           <Route path="/refund/status" element={<LatestRequest key="refund" category="REFUND" />} />

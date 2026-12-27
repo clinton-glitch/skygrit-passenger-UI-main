@@ -34,7 +34,7 @@ export default function DashboardPage() {
 }
 
 function Trip() {
-  const { data, error, reload } = useLoad(async () => { const [options, requests] = await Promise.all([api.getOptions(), api.getRequests()]); return { ...options, requests }; });
+  const { data, error, reload } = useLoad(async () => { const [options, requests] = await Promise.all([api.getOptions(), api.getRequests()]); const asked = (await Promise.all(requests.map(async (r) => ((await api.cancelAsked(r).catch(() => false)) ? r.reference : "")))).filter(Boolean); return { ...options, requests, asked }; });
   if (!data) return <LoadingState label="Loading your booking..." error={error} onRetry={reload} />;
 
   const known = getSession()?.profile.flights.find((f) => f.flightNumber === data.flight.flightNumber);
@@ -60,7 +60,7 @@ function Trip() {
           <div className="mt-8 grid gap-6 sm:grid-cols-2 xl:grid-cols-4">{options.filter((o) => o !== first).map((o) => card(o))}</div>
         </> : !mine && <p className="mt-3 rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-500">There are no online options for this flight right now. Please contact the airline.</p>}
       </section>
-      <RequestList requests={data.requests} />
+      <RequestList requests={data.requests} asked={data.asked} onChange={reload} />
     </>
   );
 }

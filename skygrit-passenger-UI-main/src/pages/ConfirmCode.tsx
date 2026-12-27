@@ -7,13 +7,11 @@ import EmptyPage from "../components/Atoms/EmptyPage";
 import ErrorNote from "../components/Atoms/ErrorNote";
 import StatusBanner from "../components/Atoms/StatusBanner";
 import { api, getDraft } from "../lib/api";
+import type { ConfirmState } from "../lib/api";
 import type { ApiError } from "../lib/http";
 import { OPTION, money } from "../lib/words";
-import type { Quote } from "../types/api";
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-
-interface ConfirmState { quote: Quote; flightNumber: string; reason: string; count: number }
 
 /* The last step of every request: the passenger types the 6-digit code we emailed them. */
 export default function ConfirmCodePage() {
@@ -24,7 +22,7 @@ export default function ConfirmCodePage() {
   return <CodeForm {...state} />;
 }
 
-function CodeForm({ quote: first, flightNumber, reason, count }: ConfirmState) {
+function CodeForm({ quote: first, flightNumber, reason, count, extra = [], back }: ConfirmState) {
   const navigate = useNavigate();
   const input = useRef<HTMLInputElement>(null);
   const [quote, setQuote] = useState(first);
@@ -40,7 +38,7 @@ function CodeForm({ quote: first, flightNumber, reason, count }: ConfirmState) {
   const left = Math.max(0, Math.ceil((Date.parse(quote.expiresAt) - now) / 1000));
 
   const words = OPTION[quote.category], { terms } = quote;
-  const summary: [string, string][] = [["Request", words.name], ["Flight", flightNumber], ...(reason ? [["Reason", reason] as [string, string]] : []), ["Passengers", String(count)], ...(terms?.amountMinor == null ? [] : [["Amount", money(terms.amountMinor, terms.currency)] as [string, string]])];
+  const summary: [string, string][] = [["Request", words.name], ["Disrupted flight", flightNumber], ...(reason ? [["Reason", reason] as [string, string]] : []), ["Passengers", String(count)], ...extra, ...(terms?.amountMinor == null ? [] : [["Amount", money(terms.amountMinor, terms.currency)] as [string, string]])];
 
   async function confirm(e: FormEvent) {
     e.preventDefault();
@@ -108,7 +106,7 @@ function CodeForm({ quote: first, flightNumber, reason, count }: ConfirmState) {
             <p>No email? Check your spam folder, or send a new code.</p>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6">
               <button type="button" onClick={resend} disabled={!!busy || wait > 0} className="focus-ring min-h-11 font-semibold text-brand-700 hover:underline disabled:cursor-not-allowed disabled:text-slate-500 disabled:no-underline">{busy === "resend" ? "Sending..." : wait ? `Send a new code in ${clock(wait)}` : "Send a new code"}</button>
-              <Link to={words.path} className="focus-ring inline-flex min-h-11 items-center font-semibold text-slate-700 hover:underline">Go back and change</Link>
+              <Link to={back ?? words.path} className="focus-ring inline-flex min-h-11 items-center font-semibold text-slate-700 hover:underline">Go back and change</Link>
             </div>
           </div>
         </div>

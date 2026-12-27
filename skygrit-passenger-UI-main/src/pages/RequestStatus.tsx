@@ -1,5 +1,5 @@
 import { Navigate, useLocation, useParams } from "react-router-dom";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Clock } from "lucide-react";
 import PageContainer from "../components/PageContainer";
 import BackLink from "../components/Atoms/BackLink";
 import EmptyPage from "../components/Atoms/EmptyPage";
@@ -9,7 +9,8 @@ import StatusBanner from "../components/Atoms/StatusBanner";
 import RequestConversation from "../components/RequestConversation";
 import StatusStepper from "../components/StatusStepper";
 import type { Step } from "../components/StatusStepper";
-import { api } from "../lib/api";
+import CancelRequest from "../components/CancelRequest";
+import { api, hoursToCancel } from "../lib/api";
 import { useLoad } from "../lib/useLoad";
 import { OPTION, STATUS, day, money, plain, when } from "../lib/words";
 import type { Category, Fulfilment, RequestView, Status } from "../types/api";
@@ -24,16 +25,17 @@ const NEXT: Record<Status, string> = {
   SUCCESSFUL: "Your request is complete.",
   FAILED: "The airline couldn't complete this request.",
   DECLINED: "The airline declined this request.",
+  CANCELLED: "This request was cancelled.",
 };
 
 /* Four steps, dated from the request's history. */
 function steps(r: RequestView): Step[] {
   const at = (...s: Status[]) => { const h = r.history?.find((x) => s.includes(x.status)); return h && when(h.at); };
   const done = (label: string, ...s: Status[]): Step => ({ label, status: "done", timestamp: at(...s) ?? " " });
-  const stage = { PENDING: 0, IN_PROGRESS: 1, REVIEW: 1, APPROVED: 2, PROCESSING: 3, SUCCESSFUL: 4, FAILED: 4, DECLINED: 2 }[r.status];
+  const stage = { PENDING: 0, IN_PROGRESS: 1, REVIEW: 1, APPROVED: 2, PROCESSING: 3, SUCCESSFUL: 4, FAILED: 4, DECLINED: 2, CANCELLED: 2 }[r.status];
   const list: Step[] = [{ label: "Submitted", status: "done", timestamp: when(r.submittedAt) }];
   list.push(stage > 1 ? done("In Review", "REVIEW", "IN_PROGRESS") : { label: "In Review", status: stage ? "current" : "pending", timestamp: at("REVIEW", "IN_PROGRESS") });
-  if (r.status === "DECLINED") return [...list, done("Declined", "DECLINED")];
+  if (r.status === "DECLINED" || r.status === "CANCELLED") return [...list, done(STATUS[r.status], r.status)];
   list.push(stage > 1 ? done("Approved", "APPROVED") : { label: "Approved", status: "pending" });
   list.push(stage === 4 ? done(STATUS[r.status], r.status) : { label: stage === 3 ? "Being Arranged" : "Completed", status: stage === 3 ? "current" : "pending", timestamp: at("PROCESSING") });
   return list;
@@ -58,10 +60,12 @@ export default function RequestStatusPage() {
 
 function Details({ reference }: { reference: string }) {
   const just = useLocation().state as { sent?: boolean; files?: string[] } | null;
-  const { data: r, error, reload } = useLoad(() => api.getRequest(reference), 60_000);
-  if (!r) return <PageContainer><LoadingState label="Loading your request..." error={error} onRetry={reload} /></PageContainer>;
+  const { data, error, reload } = useLoad(async () => { const r = await api.getRequest(reference); return { r, asked: await api.cancelAsked(r).catch(() => false) }; }, 60_000);
+  if (!data) return <PageContainer><LoadingState label="Loading your request..." error={error} onRetry={reload} /></PageContainer>;
 
+  const { r, asked } = data;
   const label = STATUS[r.status];
+  const hours = hoursToCancel(r);
   const got = r.fulfilment ? arranged(r.fulfilment, r.currency) : [];
   const facts = (rows: [string, string][]) => <dl className="mt-6 grid gap-x-6 gap-y-7 sm:grid-cols-2">{rows.map(([k, v]) => <div key={k}><dt className="text-sm text-slate-500">{k}</dt><dd className="mt-1.5 font-semibold break-words">{v}</dd></div>)}</dl>;
 
@@ -88,12 +92,16 @@ function Details({ reference }: { reference: string }) {
               {facts([["Flight", r.flightNumber], ...(r.amountMinor == null ? [] : [[["APPROVED", "PROCESSING", "SUCCESSFUL"].includes(r.status) ? "Approved Amount" : "Estimated Amount", money(r.amountMinor, r.currency)] as [string, string]]), ["Last Updated", when(r.updatedAt)]])}
               {!!r.passengers?.length && <><h3 className="mt-7 text-sm text-slate-500">Passengers</h3><ul className="mt-1.5 space-y-1.5">{r.passengers.map((p) => <li key={p.ticketNumber} className="flex justify-between gap-6 font-semibold"><span>{p.firstName} {p.lastName}</span>{r.amountMinor != null && <span className="tabular-nums">{p.covered && p.amountMinor !== null ? money(p.amountMinor, r.currency) : "Not covered"}</span>}</li>)}</ul></>}
             </section>
-            <RequestConversation id={r.reference} open={!["SUCCESSFUL", "FAILED", "DECLINED"].includes(r.status)} />
+            <RequestConversation key={String(asked)} id={r.reference} open={!["SUCCESSFUL", "FAILED", "DECLINED", "CANCELLED"].includes(r.status)} />
           </div>
-          <section className={box}><h2 className="border-b border-slate-100 pb-5 text-lg font-bold">What Happens Next</h2>
+          <section className={box}><h2 className="border-b border-slate-100 pb-5 text-lg font-bold">Manage Request</h2>
             <p className="mt-5 leading-7 text-slate-600">{NEXT[r.status]}</p>
             {r.note && <p className="mt-4 rounded-lg bg-slate-50 p-4 leading-7"><span className="block text-sm font-semibold">Message from the airline</span>{r.note}</p>}
-            <p className="mt-4 leading-7 text-slate-600">{["SUCCESSFUL", "FAILED", "DECLINED"].includes(r.status) ? "If you have questions, send us a message on this page." : "If you need to change or cancel this request, send us a message on this page."}</p>
+            {asked ? <p role="status" className="mt-4 rounded-lg bg-amber-50 p-4 leading-7 text-amber-900">We've asked the airline to cancel this request. It will reply on this page.</p> : hours > 0 && <>
+              <p className="my-5 flex gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-red-800"><Clock className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" /><span>You have <strong>{hours} {hours === 1 ? "hour" : "hours"}</strong> left to cancel this request.</span></p>
+              <CancelRequest request={r} wide onDone={reload} />
+            </>}
+            <p className="mt-4 leading-7 text-slate-600">{["SUCCESSFUL", "FAILED", "DECLINED", "CANCELLED"].includes(r.status) ? "If you have questions, send us a message on this page." : "If you need to change this request, send us a message on this page."}</p>
           </section>
         </div>
       </div>

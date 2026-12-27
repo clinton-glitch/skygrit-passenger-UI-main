@@ -3,15 +3,15 @@ import type { LucideIcon } from "lucide-react";
 import type { Category, DisruptionType, Status } from "../types/api";
 import { getSession } from "./http";
 
-export const STATUS: Record<Status, string> = { PENDING: "Pending", IN_PROGRESS: "In Review", REVIEW: "In Review", APPROVED: "Approved", PROCESSING: "Processing", SUCCESSFUL: "Completed", FAILED: "Failed", DECLINED: "Declined" };
+export const STATUS: Record<Status, string> = { PENDING: "Pending", IN_PROGRESS: "In Review", REVIEW: "In Review", APPROVED: "Approved", PROCESSING: "Processing", SUCCESSFUL: "Completed", FAILED: "Failed", DECLINED: "Declined", CANCELLED: "Cancelled" };
 export const DISRUPTION: Record<DisruptionType, string> = { CANCELLATION: "Flight Cancelled", DELAY: "Flight Delayed", SCHEDULE_CHANGE: "Schedule Changed", MISSED_CONNECTION: "Missed Connection", DENIED_BOARDING: "Denied Boarding" };
 
 interface Words { path: string; icon: LucideIcon; title: string; text: string; name: string; button: string; note: string; noteHint: string }
 export const OPTION: Record<Category, Words> = {
-  REPROTECTION: { path: "/alternative-flight", icon: RefreshCw, title: "Accept Alternative Flight", text: "Ask the airline to move you to the alternative flight it arranges. You'll see the new flight here once it's booked.", name: "Alternative Flight", button: "Get Alternative Flight", note: "Anything the airline should know? (optional)", noteHint: "For example, that you need to travel with someone on another booking" },
-  REBOOKING: { path: "/rebook", icon: Calendar, title: "Rebook Flight", text: "Tell the airline when you'd like to travel. It will find a flight and show it here once it's booked.", name: "Rebooking", button: "Rebook Flight", note: "When would you like to travel? *", noteHint: "Give the dates and times that suit you" },
+  REPROTECTION: { path: "/alternative-flight", icon: RefreshCw, title: "Accept Alternative Flight", text: "Check out the alternative flight we've found for you.", name: "Alternative Flight", button: "View & Accept", note: "Anything the airline should know? (optional)", noteHint: "For example, that you need to travel with someone on another booking" },
+  REBOOKING: { path: "/rebook", icon: Calendar, title: "Rebook Flight", text: "Select a new flight that better suits your travel plans.", name: "Rebooking", button: "Browse Flights", note: "When would you like to travel? *", noteHint: "Give the dates and times that suit you" },
   REFUND: { path: "/refund", icon: Banknote, title: "Request Refund", text: "Tell us why you want a refund. We'll check it and show what you can get.", name: "Refund Request", button: "Initiate Refund", note: "Message to Refund Team (optional)", noteHint: "Add anything that may help us process your refund" },
-  ACCOMMODATION: { path: "/accommodation", icon: BedDouble, title: "Request Accommodation", text: "Ask the airline for a place to stay. You'll see the hotel here once it's booked.", name: "Accommodation", button: "Request Hotel", note: "What do you need? (optional)", noteHint: "For example, the number of nights, or a room that's easy to reach with a wheelchair" },
+  ACCOMMODATION: { path: "/accommodation", icon: BedDouble, title: "Request Accommodation", text: "Choose a hotel near the airport.", name: "Accommodation", button: "Request Hotel", note: "What do you need? (optional)", noteHint: "For example, the number of nights, or a room that's easy to reach with a wheelchair" },
   COMPENSATION: { path: "/compensation", icon: Scale, title: "Claim Compensation", text: "Tell us why you're claiming. We'll check if you're eligible and show what you can get.", name: "Compensation Claim", button: "Claim Compensation", note: "Message to the airline (optional)", noteHint: "Add anything that supports your claim" },
 };
 
@@ -22,7 +22,7 @@ export const city = (code: string) => CITY[code] ?? "";
 export const plain = (code?: string | null) => (code ?? "").toLowerCase().replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
 /* Times are shown on the airline's clock, and say so. */
-const zone = () => getSession()?.profile.airline.timezone ?? "UTC";
+export const zone = () => getSession()?.profile.airline.timezone ?? "UTC";
 export const zoneName = () => `${zone().split("/").pop()!.replace(/_/g, " ")} time`;
 export const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: iso.length > 10 ? zone() : "UTC" });
 export const clockTime = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: zone() });

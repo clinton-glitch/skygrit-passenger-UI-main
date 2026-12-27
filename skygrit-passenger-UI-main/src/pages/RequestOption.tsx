@@ -10,8 +10,11 @@ import LoadingState from "../components/Atoms/LoadingState";
 import StatusBadge from "../components/Atoms/StatusBadge";
 import StatusBanner from "../components/Atoms/StatusBanner";
 import FileDrop from "../components/FileDrop";
-import { api, getDraft } from "../lib/api";
-import type { Draft } from "../lib/api";
+import CompensationOptionCard from "../components/CompensationOption";
+import RadioSelectCard from "../components/RadioSelectCard";
+import { api, getDraft, newDraft } from "../lib/api";
+import type { ConfirmState, Draft } from "../lib/api";
+import { compensationOptions, withBonus } from "../lib/choices";
 import { getSession } from "../lib/http";
 import { useLoad } from "../lib/useLoad";
 import { DISRUPTION, OPTION, day, money, plain } from "../lib/words";
@@ -19,6 +22,7 @@ import type { Category, DisruptionType, Options, Terms } from "../types/api";
 
 const box = "rounded-xl border border-slate-200 bg-white p-5 sm:p-6";
 const input = "focus-ring mt-1.5 h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-slate-900";
+const PAYOUT = { original: "ORIGINAL", bank: "BANK", voucher: "VOUCHER", miles: "MILES" } as const;
 const THIRD_PARTY = "Paid by a third party. ";
 const CLAIM: [string, DisruptionType][] = [["My flight was cancelled", "CANCELLATION"], ["My flight was delayed", "DELAY"], ["The airline changed my flight time", "SCHEDULE_CHANGE"], ["I was denied boarding", "DENIED_BOARDING"], ["I missed my connection", "MISSED_CONNECTION"]];
 
@@ -60,7 +64,7 @@ function Form({ category, first }: { category: Category; first: Options }) {
 
   const [f, setF] = useState<Draft>(() => saved
     ? { ...saved, tickets: saved.tickets.filter((t) => free.includes(t)), reason: "" }
-    : { category, reason: "", note: "", thirdParty: false, tickets: free, useBank: false, bank: { accountNumber: "", accountName: "", bankCode: "" }, documents: [], proof: [] });
+    : newDraft(category, free));
   const set = (patch: Partial<Draft>) => setF((now) => ({ ...now, ...patch }));
   const [found, setFound] = useState<Found | null>(null);
   const [checking, setChecking] = useState(false);
@@ -82,24 +86,29 @@ function Form({ category, first }: { category: Category; first: Options }) {
   const shares = (terms?.passengers ?? []).filter((s) => f.tickets.includes(s.ticketNumber));
   const amount = !terms || terms.amountMinor == null ? null : terms.passengers ? shares.reduce((sum, s) => sum + (s.covered ? s.amountMinor ?? 0 : 0), 0) : terms.amountMinor;
   const ready = !paid || !!found?.ok;
-  const longest = 500 - (f.thirdParty ? THIRD_PARTY.length : 0) - (category === "COMPENSATION" ? f.reason.length + 10 : 0);
+  const longest = 500 - (paid ? 70 : 0) - (f.thirdParty ? THIRD_PARTY.length : 0) - (category === "COMPENSATION" ? f.reason.length + 10 : 0);
   const flight = first.flight;
+  const currency = terms?.currency;
+  const text = (n: number | null) => (n === null ? "Set after review" : money(n, currency));
+  const chosen = f.pay === "voucher" && amount !== null ? withBonus(amount) : amount;
+  /* How the passenger wants to be paid. The API has no field for this, so it goes in the note to the airline. */
+  const payAs = f.pay === "voucher" ? `Skygrit Travel Voucher${chosen === null ? "" : ` worth ${text(chosen)}`}` : f.pay === "miles" ? "40,000 SkyMiles" : f.pay === "bank" ? "Bank account" : "Original payment method";
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     const note = f.note.trim();
     if (!f.tickets.length) return setFailed("Choose at least one passenger.");
-    if (category === "REBOOKING" && !note) return setFailed("Tell the airline when you'd like to travel.");
     if (note.length > longest) return setFailed(`Your message is too long. Please keep it under ${longest} characters.`);
     if (paid && f.thirdParty && !f.proof.length) return setFailed("Please add the acknowledgement letter or proof of payment.");
-    if (f.useBank && !/^\d{10}$/.test(f.bank.accountNumber.trim())) return setFailed("The account number must be 10 digits.");
-    if (f.useBank && (!f.bank.accountName.trim() || !f.bank.bankCode.trim())) return setFailed("Please fill in the account name and bank code.");
+    if (f.pay === "bank" && !/^\d{10}$/.test(f.bank.accountNumber.trim())) return setFailed("The account number must be 10 digits.");
+    if (f.pay === "bank" && (!f.bank.accountName.trim() || !f.bank.bankCode.trim())) return setFailed("Please fill in the account name and bank code.");
     setBusy(true); setFailed("");
     try {
       const draft: Draft = { ...f, note, bank: { accountNumber: f.bank.accountNumber.trim(), accountName: f.bank.accountName.trim(), bankCode: f.bank.bankCode.trim() } };
-      const fullNote = `${category === "COMPENSATION" ? `Reason: ${f.reason}. ` : ""}${f.thirdParty ? THIRD_PARTY : ""}${note}`.trim();
-      const quote = await api.quote(draft, { category, flightNumber: flight.flightNumber, tickets: f.tickets, ...(category === "REFUND" ? { reason: f.reason } : {}), ...(fullNote ? { note: fullNote } : {}) });
-      navigate("/confirm", { state: { quote, flightNumber: flight.flightNumber, reason: paid ? f.reason : "", count: f.tickets.length } });
+      const fullNote = `${category === "COMPENSATION" ? `Reason: ${f.reason}. ` : ""}${paid ? `Pay as: ${payAs}. ` : ""}${f.thirdParty ? THIRD_PARTY : ""}${note}`.trim();
+      const quote = await api.quote(draft, { category, flightNumber: flight.flightNumber, tickets: f.tickets, ...(category === "REFUND" ? { reason: f.reason } : {}), ...(paid ? { payoutMethod: PAYOUT[f.pay] } : {}), ...(fullNote ? { note: fullNote } : {}) });
+      const next: ConfirmState = { quote, flightNumber: flight.flightNumber, reason: paid ? f.reason : "", count: f.tickets.length, extra: paid ? [["Paid as", payAs]] : [] };
+      navigate("/confirm", { state: next });
     } catch (err) {
       setFailed((err as Error).message);
       setBusy(false);
@@ -155,18 +164,19 @@ function Form({ category, first }: { category: Category; first: Options }) {
               </section>}
               {option.conditions.length > 0 && <section className={box}><h2 className="text-base font-bold">Conditions</h2><p className="mt-1 text-sm text-slate-500">The airline will check these during the review.</p><ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-slate-700">{option.conditions.map((c) => <li key={c}>{c}</li>)}</ul></section>}
 
-              {paid && <fieldset className={box}>
-                <legend className="contents"><span className="text-base font-bold">How should we pay you?</span></legend>
-                <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  {radio("pay", !f.useBank, () => set({ useBank: false }), "Let the airline arrange it", "The airline will choose how to pay and contact you if it needs anything.")}
-                  {radio("pay", f.useBank, () => set({ useBank: true }), "Pay into a bank account", "Give the account you'd like to be paid into.")}
-                </div>
-                {f.useBank && <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              {paid && <section className={box}>
+                <h2 className="text-base font-bold">{category === "REFUND" ? "Refund Options" : "Compensation Preference"}</h2>
+                {category === "REFUND" ? <div className="mt-4 space-y-4">
+                  <RadioSelectCard selected={f.pay === "original"} onSelect={() => set({ pay: "original" })} title="Original Payment Method" description="Receive your refund the way you paid. Processing time depends on your bank." valueLabel={text(amount)} />
+                  <RadioSelectCard selected={f.pay === "voucher"} onSelect={() => set({ pay: "voucher" })} title="Skygrit Travel Voucher" description="Receive travel credit by email. Valid for 12 months for any future flight booking." valueLabel={text(amount === null ? null : withBonus(amount))} badge="+10% Bonus" />
+                  <RadioSelectCard selected={f.pay === "bank"} onSelect={() => set({ pay: "bank" })} title="Bank Account" description="Give the account you'd like to be paid into." valueLabel={text(amount)} />
+                </div> : <div className="mt-4 grid gap-4 sm:grid-cols-2">{compensationOptions(amount, currency).map((o) => <CompensationOptionCard key={o.id} option={o} selected={f.pay === o.id} onSelect={() => set({ pay: o.id })} />)}</div>}
+                {f.pay === "bank" && <div className="mt-5 grid gap-4 sm:grid-cols-2">
                   <label className="text-sm font-medium">Account Number *<input inputMode="numeric" autoComplete="off" maxLength={10} aria-describedby="account-hint" value={f.bank.accountNumber} onChange={(e) => set({ bank: { ...f.bank, accountNumber: e.target.value.replace(/\D/g, "") } })} className={input} /><span id="account-hint" className="mt-1 block text-xs font-normal text-slate-500">10 digits</span></label>
                   <label className="text-sm font-medium">Bank Code *<input autoComplete="off" maxLength={20} value={f.bank.bankCode} onChange={(e) => set({ bank: { ...f.bank, bankCode: e.target.value } })} className={input} /></label>
                   <label className="text-sm font-medium sm:col-span-2">Account Name *<input autoComplete="off" maxLength={120} value={f.bank.accountName} onChange={(e) => set({ bank: { ...f.bank, accountName: e.target.value } })} className={input} /></label>
                 </div>}
-              </fieldset>}
+              </section>}
 
               <section className={`${box} space-y-7`}>
                 <h2 className="text-base font-bold">Additional Information</h2>
@@ -191,7 +201,7 @@ function Form({ category, first }: { category: Category; first: Options }) {
           {ready && paid && <aside className={`${box} lg:sticky lg:top-24 lg:self-start`}>
             <h2 className="text-base font-bold">Summary</h2>
             <dl className="mt-4 space-y-3 text-sm">{[["Flight", flight.flightNumber], ["Reason", f.reason], ["Passengers", String(f.tickets.length)]].map(([k, v]) => <div key={k} className="flex justify-between gap-6"><dt className="text-slate-500">{k}</dt><dd className="text-right font-semibold">{v}</dd></div>)}</dl>
-            <div className="mt-4 flex items-center justify-between gap-4 border-t border-slate-100 pt-4"><p className="text-sm font-bold">{category === "REFUND" ? "Total Refund" : "Total"}</p><p className="text-lg font-bold text-brand-700">{amount === null ? "Set after review" : money(amount, terms?.currency)}</p></div>
+            <div className="mt-4 flex items-center justify-between gap-4 border-t border-slate-100 pt-4"><p className="text-sm font-bold">{category === "REFUND" ? "Total Refund" : "Total"}</p><p className="text-lg font-bold text-brand-700">{f.pay === "miles" ? "40,000 miles" : text(chosen)}</p></div>
           </aside>}
         </div>
       </form>
