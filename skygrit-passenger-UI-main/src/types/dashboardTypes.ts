@@ -86,6 +86,17 @@ export interface ClaimSelection {
   passengerIds: string[];
   reason: string;
   optionId: string;
+  message?: string;
+}
+
+/* What the system finds when it checks a compensation reason. */
+export interface CompensationCheck {
+  outcome: "eligible" | "review" | "not-eligible";
+  title: string;
+  message: string;
+  needsMessage: boolean;
+  /* Empty when the passenger is not eligible. */
+  options: CompensationOption[];
 }
  
 export interface CompensationSubmissionResult {
@@ -112,7 +123,9 @@ export interface RefundMethodOption {
   bonusLabel?: string;
 }
 
-export type TicketStatus = "cancelled" | "delayed" | "on-time" | "missed" | "no-show";
+export type TicketStatus = "cancelled" | "delayed" | "on-time" | "missed" | "no-show" | "denied-boarding" | "missed-connection";
+
+export type DisruptionCause = "technical" | "operational" | "crew" | "overbooking" | "weather" | "security" | "air-traffic-control";
 
 /* What the system finds when it checks a refund reason. */
 export interface RefundCheck {

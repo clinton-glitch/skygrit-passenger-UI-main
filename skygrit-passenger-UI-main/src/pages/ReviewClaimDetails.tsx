@@ -17,8 +17,8 @@ export default function ReviewClaimDetailsPage() {
   const selection = (location.state as ClaimSelection | null) ?? null;
 
   const { data, error, reload } = useLoad(async () => {
-    const [booking, passengerList, options] = await Promise.all([api.getBooking(), api.getPassengers(), api.getCompensationOptions()]);
-    return { booking, passengerList, options };
+    const [booking, passengerList, check] = await Promise.all([api.getBooking(), api.getPassengers(), selection && api.checkCompensationReason(selection.reason)]);
+    return { booking, passengerList, options: check?.options ?? [] };
   });
   const [confirmed, setConfirmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -145,6 +145,12 @@ export default function ReviewClaimDetailsPage() {
                 <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">Compensation</dt>
                 <dd className="mt-1 font-semibold text-slate-800">{option?.title}</dd>
               </div>
+              {selection.message && (
+                <div className="sm:col-span-2">
+                  <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">What Happened</dt>
+                  <dd className="mt-1 whitespace-pre-wrap break-words font-semibold text-slate-800">{selection.message}</dd>
+                </div>
+              )}
             </dl>
           </div>
 

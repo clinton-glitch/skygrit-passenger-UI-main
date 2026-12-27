@@ -2,6 +2,7 @@ import type {
   AccommodationStay,
   Booking,
   CompensationOption,
+  DisruptionCause,
   Flight,
   Hotel,
   Passenger,
@@ -34,13 +35,24 @@ export const originalFlight: Flight = {
   status: "cancelled",
 };
 
+/* Why the airline's records say the flight was disrupted. Compensation depends on this. */
+export const disruptionCause: DisruptionCause = "technical";
+export const causeText: Record<DisruptionCause, string> = {
+  technical: "a technical problem with the aircraft",
+  operational: "an operational problem",
+  crew: "a crew shortage",
+  overbooking: "overbooking",
+  weather: "severe weather conditions at the destination",
+  security: "a security threat",
+  "air-traffic-control": "air traffic control restrictions",
+};
+
 export const booking: Booking = {
   pnr: currentUser.pnr,
   passengerName: currentUser.name,
   bookingDate: "Oct 12, 2023",
   originalFlight,
-  cancellationReason:
-    "We regret to inform you that your upcoming flight SG-402 has been cancelled due to severe weather conditions at the destination.",
+  cancellationReason: `We regret to inform you that your upcoming flight SG-402 has been cancelled due to ${causeText[disruptionCause]}.`,
 };
 
 export const proposedFlight: Flight = {
@@ -155,6 +167,17 @@ export const compensationOptions: CompensationOption[] = [
       "Bonus miles credited immediately to your frequent flyer account. Can be used for upgrades or flights.",
     icon: "miles",
   },
+];
+
+/* Compensation rules, from the Compensation tab of the staff portal's policy.
+   status is what the airline's records must say for the reason to apply. A reason without one is decided by staff. */
+export const coveredCauses: DisruptionCause[] = ["technical", "operational", "crew", "overbooking"];
+export const compensationRules: { reason: string; status?: TicketStatus }[] = [
+  { reason: "Flight Cancellation (Airline Fault)", status: "cancelled" },
+  { reason: "Flight Delay (3+ Hours)", status: "delayed" },
+  { reason: "Denied Boarding", status: "denied-boarding" },
+  { reason: "Missed Connection", status: "missed-connection" },
+  { reason: "Other" },
 ];
 
 /* The request shown on the dashboard when the app opens. */

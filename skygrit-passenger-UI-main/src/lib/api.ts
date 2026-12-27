@@ -2,9 +2,13 @@ import {
   accommodationStay,
   activeRequests,
   booking,
+  causeText,
   compensationClaimEstimate,
   compensationOptions,
+  compensationRules,
+  coveredCauses,
   currentUser,
+  disruptionCause,
   farePaid,
   hotels,
   passengers,
@@ -15,6 +19,8 @@ import {
   voucherBonus,
 } from "../mockData/DashboardData";
 import type {
+  ClaimSelection,
+  CompensationCheck,
   CompensationSubmissionResult,
   HotelBookingResult,
   RefundCheck,
@@ -84,6 +90,31 @@ function checkReason(reason: string): RefundCheck {
   };
 }
 
+/* Checks a compensation reason against the airline's records and the compensation rules. */
+function checkCompensation(reason: string): CompensationCheck {
+  const rule = compensationRules.find((r) => r.reason === reason);
+  if (!rule) throw new Error("Please choose a reason for your claim.");
+  const flight = booking.originalFlight.flightNumber;
+  if (!rule.status) {
+    return {
+      outcome: "review", title: "Our team needs to review this claim", needsMessage: true,
+      message: "Tell us what happened below. We will confirm if you are eligible, and the value, by email after the review.",
+      options: compensationOptions.map((o) => o.icon === "voucher"
+        ? { ...o, description: "Travel credit towards your next flight. Valid for 12 months. The value is set after review." }
+        : { ...o, title: "SkyMiles", description: "Bonus miles for your frequent flyer account. The number of miles is set after review." }),
+    };
+  }
+  const none = { outcome: "not-eligible" as const, title: "Not eligible for this reason", needsMessage: false, options: [] };
+  if (rule.status !== ticketStatus) {
+    const match = compensationRules.find((r) => r.status === ticketStatus);
+    return { ...none, message: `This doesn't match our records for flight ${flight}.${match ? ` Choose "${match.reason}" to check that instead.` : ""}` };
+  }
+  if (!coveredCauses.includes(disruptionCause)) {
+    return { ...none, title: "Not eligible for compensation", message: `Flight ${flight} was disrupted by ${causeText[disruptionCause]}, which is outside the airline's control. You can still ask for a refund or a new flight.` };
+  }
+  return { outcome: "eligible", title: "You are eligible for compensation", message: `Our records show flight ${flight} was disrupted by ${causeText[disruptionCause]}. Choose how you want to be compensated below.`, needsMessage: false, options: compensationOptions };
+}
+
 export const api = {
   getCurrentUser: () => delay(currentUser),
   getBooking: () => delay(booking),
@@ -92,7 +123,8 @@ export const api = {
   getHotels: () => delay(hotels),
   getStay: () => delay(accommodationStay),
   getPassengers: () => delay(passengers),
-  getCompensationOptions: () => delay(compensationOptions),
+  getCompensationReasons: () => delay(compensationRules.map((r) => r.reason)),
+  checkCompensationReason: async (reason: string) => delay(checkCompensation(reason), 900),
   getRefundReasons: () => delay(refundRules.map((r) => r.reason)),
   checkRefundReason: async (reason: string) => delay(checkReason(reason), 900),
   getActiveRequests: () => delay(requests),
@@ -145,8 +177,10 @@ export const api = {
     return delay({ success: true, result }, 600);
   },
 
-  submitCompensationClaim: (payload: { passengerIds: string[]; reason: string; optionId: string }) => {
-    const option = compensationOptions.find((o) => o.id === payload.optionId) ?? compensationOptions[0];
+  submitCompensationClaim: async (payload: ClaimSelection) => {
+    const check = checkCompensation(payload.reason);
+    if (check.outcome === "not-eligible") throw new Error("You are not eligible for compensation for this reason.");
+    const option = check.options.find((o) => o.id === payload.optionId) ?? check.options[0];
     const trackingId = `CLM-${Math.floor(Math.random() * 9000 + 1000)}-${code(3)}`;
     const result: CompensationSubmissionResult = { trackingId, estimatedProcessingTime: compensationClaimEstimate };
     addRequest({ type: "Compensation", subtitle: option.title, referenceId: trackingId, reason: payload.reason, methodLabel: option.title, processing: compensationClaimEstimate });
