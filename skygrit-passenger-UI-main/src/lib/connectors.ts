@@ -32,9 +32,9 @@ export async function cancelRequest(reference: string) {
   await http(`${at}/messages`, json("POST", { body: CANCEL }));
 }
 
-/* POST /passenger/auth/login with a ticket number and no PNR, and the optional booking date. The server answers
+/* POST /passenger/auth/login with a ticket number and no PNR. The server answers
    400 / 90 until it can find a booking by ticket number; the sign-in page then asks for the PNR as well. */
-export interface SignIn { bookingReference?: string; ticketNumber?: string; lastName: string; firstName?: string; bookingDate?: string }
+export interface SignIn { bookingReference?: string; ticketNumber?: string; lastName: string; firstName?: string }
 export const signIn = (details: SignIn) => http<{ accessToken: string; expiresAt: string; passenger: Profile }>("/auth/login", json("POST", details));
 
 /* Extra fields on POST /passenger/requests/quote. The server ignores them today, so the note carries the same words. */

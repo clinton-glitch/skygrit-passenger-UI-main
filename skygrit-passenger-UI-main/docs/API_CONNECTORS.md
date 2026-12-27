@@ -14,7 +14,6 @@ All paths start with `/api/v1/passenger`, use the passenger token and the usual 
 | Voucher, miles, bank or original payment | extra field on `POST /requests/quote` | writes the choice in `note` |
 | Cancel a request | `POST /requests/{reference}/cancel` | sends the airline the message "Please cancel this request." |
 | Sign in with a ticket number | `POST /auth/login` without `bookingReference` | asks for the PNR as well |
-| Booking date at sign-in | `bookingDate` on `POST /auth/login` | sends it, and the server ignores it |
 
 ## GET /flights
 
@@ -46,4 +45,4 @@ Empty body. Returns the request with the new status `CANCELLED`. Allowed for 48 
 
 ## POST /auth/login
 
-Accept `ticketNumber` with `lastName` when `bookingReference` is missing. `bookingDate` (`yyyy-MM-dd`) is optional and can help find the right booking.
+Accept `ticketNumber` with `lastName` when `bookingReference` is missing.

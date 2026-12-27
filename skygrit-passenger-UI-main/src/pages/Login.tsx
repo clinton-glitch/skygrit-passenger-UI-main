@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import DatePickerField from "../components/DatePicker/DatepickerField";
 import ErrorNote from "../components/Atoms/ErrorNote";
 import { api } from "../lib/api";
 import { brand } from "../lib/brand";
@@ -22,7 +21,6 @@ export default function Login() {
   /* Asked for only while the server can't find a booking by ticket number alone. */
   const [needPnr, setNeedPnr] = useState(false);
   const [ticketPnr, setTicketPnr] = useState("");
-  const [bookingDate, setBookingDate] = useState("");
   const [busy, setBusy] = useState(false);
   const [slow, setSlow] = useState(false);
   const [failed, setFailed] = useState("");
@@ -38,7 +36,7 @@ export default function Login() {
     const timer = setTimeout(() => setSlow(true), 6000);
     try {
       const x = extra.trim();
-      await api.signIn({ lastName: lastName.trim(), ...(isTicket ? { ticketNumber: code, ...(ticketPnr.trim() ? { bookingReference: ticketPnr.replace(/\s/g, "").toUpperCase() } : {}) } : { bookingReference: code }), ...(bookingDate ? { bookingDate } : {}), ...(more && x ? (/\d/.test(x) ? { ticketNumber: x } : { firstName: x }) : {}) });
+      await api.signIn({ lastName: lastName.trim(), ...(isTicket ? { ticketNumber: code, ...(ticketPnr.trim() ? { bookingReference: ticketPnr.replace(/\s/g, "").toUpperCase() } : {}) } : { bookingReference: code }), ...(more && x ? (/\d/.test(x) ? { ticketNumber: x } : { firstName: x }) : {}) });
       navigate("/dashboard", { replace: true });
     } catch (err) {
       const problem = err as ApiError;
@@ -77,10 +75,6 @@ export default function Login() {
                 <label htmlFor="ticket-pnr" className="mb-2 block font-medium">PNR *</label>
                 <input id="ticket-pnr" className={field} type="text" autoComplete="off" autoCapitalize="characters" maxLength={10} value={ticketPnr} placeholder="Enter PNR" onChange={(e) => setTicketPnr(e.target.value)} />
               </div>}
-              <div>
-                <label htmlFor="bookingDate" className="mb-2 block font-medium">Booking Date (Optional)</label>
-                <DatePickerField id="bookingDate" value={bookingDate} onChange={setBookingDate} placeholder="Enter booking date" />
-              </div>
               {more && !isTicket && <div>
                 <label htmlFor="extra" className="mb-2 block font-medium">Ticket Number or First Name *</label>
                 <input id="extra" className={field} type="text" autoComplete="off" autoFocus value={extra} required onChange={(e) => setExtra(e.target.value)} />
