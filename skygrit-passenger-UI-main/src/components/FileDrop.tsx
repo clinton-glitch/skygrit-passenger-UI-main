@@ -1,12 +1,9 @@
 import { useState } from "react";
 import { FileText, Upload, X } from "lucide-react";
+import { fileSize } from "../lib/words";
 
-export interface PickedFile { name: string; size: string }
-const size = (bytes: number) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+interface FileDropProps { label: string; hint: string; files: File[]; onChange: (files: File[]) => void; multiple?: boolean }
 
-interface FileDropProps { label: string; hint: string; files: PickedFile[]; onChange: (files: PickedFile[]) => void; multiple?: boolean }
-
-/* Only the file's name and size are kept until a backend can store the file. */
 export default function FileDrop({ label, hint, files, onChange, multiple }: FileDropProps) {
   const [error, setError] = useState("");
   function add(list: FileList | null) {
@@ -15,8 +12,7 @@ export default function FileDrop({ label, hint, files, onChange, multiple }: Fil
     if (picked.some((f) => !/\.(pdf|jpe?g|png)$/i.test(f.name))) return setError("Please choose PDF, JPG or PNG files.");
     if (picked.some((f) => f.size > 5 * 1048576)) return setError("Each file must be 5 MB or smaller.");
     setError("");
-    const next = picked.map((f) => ({ name: f.name, size: size(f.size) }));
-    onChange(multiple ? [...files, ...next].slice(0, 10) : next);
+    onChange(multiple ? [...files, ...picked].slice(0, 10) : picked);
   }
   return (
     <div>
@@ -37,7 +33,7 @@ export default function FileDrop({ label, hint, files, onChange, multiple }: Fil
             <li key={i} className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2 text-sm">
               <FileText className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
               <span className="min-w-0 flex-1 truncate font-medium text-slate-800">{f.name}</span>
-              <span className="text-xs text-slate-500">{f.size}</span>
+              <span className="text-xs text-slate-500">{fileSize(f.size)}</span>
               <button type="button" aria-label={`Remove ${f.name}`} onClick={() => onChange(files.filter((_, j) => j !== i))} className="focus-ring rounded p-1 text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
             </li>
           ))}

@@ -1,7 +1,8 @@
 import { Check, Search } from "lucide-react";
-import type { RefundStatusStep } from "../types/dashboardTypes";
 
-export default function StatusStepper({ steps }: { steps: RefundStatusStep[] }) {
+export interface Step { label: string; status: "done" | "current" | "pending"; timestamp?: string }
+
+export default function StatusStepper({ steps }: { steps: Step[] }) {
   return (
     <div className="flex items-start">
       {steps.map((step, index) => {

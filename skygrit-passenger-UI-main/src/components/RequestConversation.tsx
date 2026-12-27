@@ -3,17 +3,18 @@ import type { FormEvent } from "react";
 import { FileText, SendHorizontal } from "lucide-react";
 import ErrorNote from "./Atoms/ErrorNote";
 import FileDrop from "./FileDrop";
-import type { PickedFile } from "./FileDrop";
 import { api } from "../lib/api";
 import { brand } from "../lib/brand";
 import { useLoad } from "../lib/useLoad";
+import { fileSize, when } from "../lib/words";
+import type { Doc } from "../types/api";
 
 const LONGEST = 2000;
 const box = "rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8";
 
 /* Messages with the airline, and the documents sent with a request. */
 export default function RequestConversation({ id, open }: { id: string; open: boolean }) {
-  const { data, error, reload } = useLoad(() => api.getConversation(id));
+  const { data, error, reload } = useLoad(async () => { const [messages, documents] = await Promise.all([api.getMessages(id), api.getDocuments(id)]); return { messages, documents }; }, 60_000);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState("");
@@ -29,11 +30,19 @@ export default function RequestConversation({ id, open }: { id: string; open: bo
     setSending(false);
   }
 
-  async function upload(files: PickedFile[]) {
+  async function upload(files: File[]) {
     setUploading(true); setUploadFailed("");
-    try { await api.addDocuments(id, files); await reload(); }
-    catch (err) { setUploadFailed((err as Error).message); }
+    /* One at a time, so a file that fails doesn't lose the others. */
+    const problems: string[] = [];
+    for (const f of files) try { await api.addDocument(id, f); } catch (err) { problems.push(`${f.name}: ${(err as Error).message}`); }
+    await reload();
+    setUploadFailed(problems.join(" "));
     setUploading(false);
+  }
+
+  async function openDocument(d: Doc) {
+    setUploadFailed("");
+    try { await api.openDocument(id, d); } catch (err) { setUploadFailed((err as Error).message); }
   }
 
   if (!data) return (
@@ -49,11 +58,11 @@ export default function RequestConversation({ id, open }: { id: string; open: bo
         {data.messages.length === 0
           ? <p className="mt-6 text-slate-500">No messages yet. If you have a question about this request, write to us below.</p>
           : <ol className="mt-6 space-y-4">{data.messages.map((m) => (
-              <li key={m.id} className={`flex ${m.from === "passenger" ? "justify-end" : ""}`}>
-                <div className={`max-w-[85%] rounded-xl px-4 py-3 ${m.from === "passenger" ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-900"}`}>
-                  <p className="text-sm font-semibold">{m.from === "passenger" ? "You" : "Airline support"}</p>
+              <li key={m.id} className={`flex ${m.sender === "PASSENGER" ? "justify-end" : ""}`}>
+                <div className={`max-w-[85%] rounded-xl px-4 py-3 ${m.sender === "PASSENGER" ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-900"}`}>
+                  <p className="text-sm font-semibold">{m.sender === "PASSENGER" ? "You" : "Airline support"}</p>
                   <p className="mt-1 leading-6 break-words whitespace-pre-line">{m.body}</p>
-                  <p className={`mt-1.5 text-xs ${m.from === "passenger" ? "text-white/80" : "text-slate-500"}`}>{m.sentAt}</p>
+                  <p className={`mt-1.5 text-xs ${m.sender === "PASSENGER" ? "text-white/80" : "text-slate-500"}`}>{when(m.sentAt)}</p>
                 </div>
               </li>))}</ol>}
         <form onSubmit={send} noValidate className="mt-6">
@@ -71,7 +80,7 @@ export default function RequestConversation({ id, open }: { id: string; open: bo
         <h2 id="documents-title" className="border-b border-slate-100 pb-5 text-lg font-bold">Documents</h2>
         {data.documents.length === 0
           ? <p className="mt-6 text-slate-500">{open ? "No documents yet. Add anything that supports your request, such as a receipt or boarding pass." : "No documents were sent with this request."}</p>
-          : <ul className="mt-6 space-y-2">{data.documents.map((d) => <li key={d.id} className="flex items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 text-sm"><FileText className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" /><span className="min-w-0 flex-1"><span className="block truncate font-medium text-slate-800" title={d.name}>{d.name}</span><span className="text-xs text-slate-500">{d.size}, added {d.addedAt}</span></span></li>)}</ul>}
+          : <ul className="mt-6 space-y-2">{data.documents.map((d) => <li key={d.id} className="flex items-center gap-3 rounded-lg border border-slate-200 px-4 py-3 text-sm"><FileText className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" /><span className="min-w-0 flex-1"><span className="block truncate font-medium text-slate-800" title={d.fileName}>{d.fileName}</span><span className="text-xs text-slate-500">{fileSize(d.sizeBytes)}, added by {d.uploadedBy === "STAFF" ? "the airline" : "you"} on {when(d.uploadedAt)}</span></span><button type="button" onClick={() => openDocument(d)} className="focus-ring min-h-9 shrink-0 font-semibold text-brand-700 hover:underline" aria-label={`Download ${d.fileName}`}>Download</button></li>)}</ul>}
         {open && <div className="mt-5" aria-busy={uploading}>
           <FileDrop multiple label="Add documents" hint="PDF, JPG or PNG, up to 5 MB each and 10 in total" files={[]} onChange={upload} />
           {uploading && <p role="status" className="mt-3 text-sm text-slate-500">Uploading...</p>}
