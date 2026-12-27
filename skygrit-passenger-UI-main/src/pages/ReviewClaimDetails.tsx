@@ -9,7 +9,7 @@ import StepHeader from "../components/Atoms/StepHeader";
 import { api } from "../lib/api";
 import { useLoad } from "../lib/useLoad";
 import ErrorNote from "../components/Atoms/ErrorNote";
-import type { ClaimSelection } from "../types/dashboardTypes";
+import type { ClaimSelection, ConfirmState } from "../types/dashboardTypes";
 
 export default function ReviewClaimDetailsPage() {
   const location = useLocation();
@@ -59,8 +59,12 @@ export default function ReviewClaimDetailsPage() {
     setSubmitting(true);
     setFailed("");
     try {
-      const res = await api.submitCompensationClaim(selection!);
-      navigate("/compensation/submitted", { state: { result: res.result } });
+      const ticket = await api.requestCode({ type: "compensation", payload: selection! });
+      const next: ConfirmState = {
+        ticket, heading: "Confirm your claim", button: "Submit claim", back: { to: "/compensation", state: selection },
+        summary: [["Claim", `Flight ${flight.flightNumber}`], ["Reason", selection!.reason], ["Compensation", option?.title ?? "-"]],
+      };
+      navigate("/confirm", { state: next });
     } catch (e) {
       setFailed((e as Error).message);
       setSubmitting(false);
@@ -188,7 +192,7 @@ export default function ReviewClaimDetailsPage() {
               className="focus-ring flex items-center gap-2 cursor-pointer rounded-lg bg-brand-700 px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Send className="h-4 w-4" aria-hidden="true" />
-              {submitting ? "Submitting..." : "Submit Claim"}
+              {submitting ? "Sending your code..." : "Continue"}
             </button>
           </div>
         </div>

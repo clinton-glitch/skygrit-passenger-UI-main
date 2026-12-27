@@ -7,6 +7,7 @@ import LoadingState from "../components/Atoms/LoadingState";
 import { api } from "../lib/api";
 import { useLoad } from "../lib/useLoad";
 import ErrorNote from "../components/Atoms/ErrorNote";
+import type { ConfirmState } from "../types/dashboardTypes";
 import ProposedFlightCard, { FlightChangeActionPanel, OriginalFlightPreview } from "../components/AlternativeFlightComponents";
 
 export default function ReviewAlternativeFlightPage() {
@@ -20,8 +21,13 @@ export default function ReviewAlternativeFlightPage() {
     setAccepting(true);
     setFailed("");
     try {
-      await api.acceptProposedFlight(data.proposedFlight.id);
-      navigate("/alternative-flight/confirmed");
+      const f = data.proposedFlight;
+      const ticket = await api.requestCode({ type: "alternative-flight", flightId: f.id });
+      const next: ConfirmState = {
+        ticket, heading: "Confirm your new flight", button: "Accept flight", back: { to: "/alternative-flight" },
+        summary: [["Flight", f.flightNumber], ["Route", `${f.from.city} to ${f.to.city}`], ["Departs", `${f.date}, ${f.departTime}`], ["Extra cost", "₦0"]],
+      };
+      navigate("/confirm", { state: next });
     } catch (e) {
       setFailed((e as Error).message);
       setAccepting(false);

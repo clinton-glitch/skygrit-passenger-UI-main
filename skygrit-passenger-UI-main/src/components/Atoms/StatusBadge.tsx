@@ -44,6 +44,7 @@ export function statusToTone(status: string): Tone {
     case "cancelled":
     case "rejected":
     case "declined":
+    case "failed":
       return "red";
     case "pending":
     case "in review":
@@ -56,6 +57,7 @@ export function statusToTone(status: string): Tone {
     case "refund issued":
       return "green";
     case "in progress":
+    case "processing":
       return "blue";
     default:
       return "slate";

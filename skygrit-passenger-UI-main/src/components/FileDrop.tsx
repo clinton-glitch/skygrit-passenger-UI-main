@@ -13,7 +13,7 @@ export default function FileDrop({ label, hint, files, onChange, multiple }: Fil
     if (!list?.length) return;
     const picked = [...list].slice(0, multiple ? 10 : 1);
     if (picked.some((f) => !/\.(pdf|jpe?g|png)$/i.test(f.name))) return setError("Please choose PDF, JPG or PNG files.");
-    if (picked.some((f) => f.size > 10 * 1048576)) return setError("Each file must be 10 MB or smaller.");
+    if (picked.some((f) => f.size > 5 * 1048576)) return setError("Each file must be 5 MB or smaller.");
     setError("");
     const next = picked.map((f) => ({ name: f.name, size: size(f.size) }));
     onChange(multiple ? [...files, ...next].slice(0, 10) : next);

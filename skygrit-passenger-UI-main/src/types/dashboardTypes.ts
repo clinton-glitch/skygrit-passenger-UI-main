@@ -42,7 +42,7 @@ export type RequestType =
   | "Accommodation"
   | "Compensation";
 
-export type RequestStatus = "Pending" | "Review" | "In Progress" | "Approved" | "Declined";
+export type RequestStatus = "Pending" | "Review" | "In Progress" | "Approved" | "Processing" | "Completed" | "Failed" | "Declined";
 
 export interface ActiveRequest {
   id: string;
@@ -175,7 +175,41 @@ export interface AccommodationStay {
 }
 
 /* A submitted request with the details shown on its status page. */
+export interface RefundPayload {
+  method: RefundMethodId;
+  email: string;
+  reason: string;
+  payer: "passenger" | "third-party";
+  message?: string;
+  proof?: { name: string; size: string };
+  documents?: { name: string; size: string }[];
+}
+
+/* Everything a passenger can ask for. Each one is confirmed with an emailed code. */
+export type PassengerAction =
+  | { type: "refund"; payload: RefundPayload }
+  | { type: "compensation"; payload: ClaimSelection }
+  | { type: "alternative-flight" | "rebook"; flightId: string }
+  | { type: "hotel"; hotelId: string };
+
+/* The code we emailed. Times are in milliseconds. */
+export interface CodeTicket { id: string; sentTo: string; expiresAt: number; resendAt: number }
+
+export interface ConfirmState {
+  ticket: CodeTicket;
+  heading: string;
+  summary: [string, string][];
+  button: string;
+  back: { to: string; state?: unknown };
+}
+
+export interface RequestMessage { id: string; from: "passenger" | "airline"; body: string; sentAt: string }
+export interface RequestDocument { id: string; name: string; size: string; addedAt: string }
+export interface Conversation { messages: RequestMessage[]; documents: RequestDocument[] }
+
 export interface RequestDetail extends ActiveRequest {
+  /* The airline's message, shown when a request is declined or can't be completed. */
+  note?: string;
   amount: number;
   methodLabel?: string;
   reason?: string;

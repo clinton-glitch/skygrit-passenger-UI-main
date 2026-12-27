@@ -57,7 +57,7 @@ export default function HotelCard({ hotel, onSelect, selecting, disabled }: Hote
           disabled={selecting || disabled}
           className="focus-ring mt-auto w-full rounded-lg bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-70"
         >
-          {selecting ? "Booking..." : "Select Hotel"}
+          {selecting ? "Sending your code..." : "Select Hotel"}
         </button>
       </div>
     </div>

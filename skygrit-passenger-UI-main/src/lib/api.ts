@@ -15,16 +15,20 @@ import {
   proposedFlight,
   rebookOptions,
   refundRules,
+  requestConversations,
   ticketStatus,
   voucherBonus,
 } from "../mockData/DashboardData";
 import type {
+  CodeTicket,
+  Conversation,
+  PassengerAction,
+  RefundPayload,
   ClaimSelection,
   CompensationCheck,
   CompensationSubmissionResult,
   HotelBookingResult,
   RefundCheck,
-  RefundMethodId,
   RefundSubmissionResult,
   RequestDetail,
 } from "../types/dashboardTypes";
@@ -60,6 +64,25 @@ function addRequest(request: Pick<RequestDetail, "type" | "subtitle" | "referenc
     ...requests,
   ];
 }
+
+const stamp = () => new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const asDocument = (f: { name: string; size: string }) => ({ id: code(8), name: f.name, size: f.size, addedAt: stamp() });
+const conversations: Record<string, Conversation> = structuredClone(requestConversations);
+const conversation = (id: string) => (conversations[id] ??= { messages: [], documents: [] });
+
+/* Emailed codes. A code lasts 10 minutes, allows 5 tries and can be sent 5 times, a minute apart. */
+const MINUTE = 60_000;
+interface Pending { action: PassengerAction; ticket: CodeTicket; tries: number; sends: number }
+const pending: Record<string, Pending> = {};
+const newTicket = (id: string): CodeTicket => {
+  const [name, host] = currentUser.email.split("@");
+  return { id, sentTo: `${name[0]}${"*".repeat(Math.max(3, name.length - 1))}@${host}`, expiresAt: Date.now() + 10 * MINUTE, resendAt: Date.now() + MINUTE };
+};
+const waiting = (id: string) => {
+  const found = pending[id];
+  if (!found) throw new Error("We can't find this code any more, because the page was refreshed or the code was already used. Go back and send your request again.");
+  return found;
+};
 
 /* Checks a refund reason against the airline's records and the refund rules, and works out what the passenger can get. */
 function checkReason(reason: string): RefundCheck {
@@ -150,15 +173,7 @@ export const api = {
     return delay({ success: true, result }, 500);
   },
 
-  submitRefundRequest: async (payload: {
-    method: RefundMethodId;
-    email: string;
-    reason: string;
-    payer: "passenger" | "third-party";
-    message?: string;
-    proof?: { name: string; size: string };
-    documents?: { name: string; size: string }[];
-  }) => {
+  submitRefundRequest: async (payload: RefundPayload) => {
     const check = checkReason(payload.reason);
     if (check.outcome === "not-eligible") throw new Error("You are not eligible for a refund for this reason.");
     const method = check.methods.find((m) => m.id === payload.method) ?? check.methods[0];
@@ -174,6 +189,7 @@ export const api = {
       methodLabel: method.id === "original" ? "Original Payment (Visa **4242)" : method.title,
       processing: "5-7 Business Days",
     });
+    conversations[trackingId] = { messages: [], documents: [...(payload.proof && payload.payer === "third-party" ? [payload.proof] : []), ...(payload.documents ?? [])].map(asDocument) };
     return delay({ success: true, result }, 600);
   },
 
@@ -187,8 +203,63 @@ export const api = {
     return delay({ success: true, result }, 600);
   },
 
+  /* Emails a code for an action. Nothing is submitted until confirmCode succeeds. */
+  requestCode: async (action: PassengerAction): Promise<CodeTicket> => {
+    if (action.type === "refund" && checkReason(action.payload.reason).outcome === "not-eligible") throw new Error("You are not eligible for a refund for this reason.");
+    const id = code(8);
+    pending[id] = { action, ticket: newTicket(id), tries: 0, sends: 1 };
+    return delay(pending[id].ticket, 600);
+  },
+
+  resendCode: async (id: string): Promise<CodeTicket> => {
+    await delay(null, 500);
+    const found = waiting(id);
+    if (found.sends >= 5) throw new Error("We've sent this code 5 times. Go back and send your request again, or contact the airline.");
+    found.sends += 1; found.tries = 0; found.ticket = newTicket(id);
+    return found.ticket;
+  },
+
+  /* Without a backend there is no real email, so any 6 digits work. 000000 shows what a wrong code looks like. */
+  confirmCode: async (id: string, digits: string): Promise<{ to: string; state?: unknown }> => {
+    await delay(null, 500);
+    const { action, ticket, ...found } = waiting(id);
+    if (Date.now() > ticket.expiresAt) throw new Error("This code has expired. Send a new one to continue.");
+    if (found.tries >= 5) throw new Error("There were too many wrong codes. Send a new one to continue.");
+    if (digits === "000000") {
+      pending[id].tries += 1;
+      const left = 5 - pending[id].tries;
+      throw new Error(left ? `That code isn't right. Check the email and try again. ${left} ${left === 1 ? "try" : "tries"} left.` : "There were too many wrong codes. Send a new one to continue.");
+    }
+    const next = await run(action);
+    delete pending[id];
+    return next;
+  },
+
+  getConversation: (id: string) => delay(structuredClone(conversation(id))),
+  sendMessage: (id: string, body: string) => {
+    conversation(id).messages.push({ id: code(8), from: "passenger", body, sentAt: stamp() });
+    return delay({ success: true }, 400);
+  },
+  addDocuments: async (id: string, files: { name: string; size: string }[]) => {
+    const { documents } = conversation(id);
+    if (documents.length + files.length > 10) throw new Error(`A request can have 10 documents. You can add ${10 - documents.length} more.`);
+    documents.push(...files.map(asDocument));
+    return delay({ success: true }, 600);
+  },
+
   cancelRequest: (requestId: string) => {
     requests = requests.filter((r) => r.id !== requestId);
     return delay({ success: true, requestId }, 400);
   },
 };
+
+/* Carries out a confirmed action, and says which page comes next. */
+async function run(action: PassengerAction): Promise<{ to: string; state?: unknown }> {
+  switch (action.type) {
+    case "refund": return { to: "/refund/submitted", state: { result: (await api.submitRefundRequest(action.payload)).result } };
+    case "compensation": return { to: "/compensation/submitted", state: { result: (await api.submitCompensationClaim(action.payload)).result } };
+    case "alternative-flight": await api.acceptProposedFlight(action.flightId); return { to: "/alternative-flight/confirmed" };
+    case "rebook": await api.selectRebookFlight(action.flightId); return { to: `/rebook/${action.flightId}/confirmed` };
+    case "hotel": return { to: "/accommodation/confirmed", state: { result: (await api.selectHotel(action.hotelId)).result } };
+  }
+}

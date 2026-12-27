@@ -16,6 +16,7 @@ import AccommodationConfirmedPage from "./pages/AccommodationConfirmed";
 import ClaimCompensationPage from "./pages/ClaimCompensation";
 import ReviewClaimDetailsPage from "./pages/ReviewClaimDetails";
 import ClaimSubmittedPage from "./pages/ClaimSubmitted";
+import ConfirmCodePage from "./pages/ConfirmCode";
 import { currentUser } from "./mockData/DashboardData";
 
 function WithNavbar() {
@@ -39,6 +40,7 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route element={<WithNavbar />}>
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/confirm" element={<ConfirmCodePage />} />
           <Route path="/alternative-flight" element={<ReviewAlternativeFlightPage />} />
           <Route path="/alternative-flight/confirmed" element={<AlternativeFlightConfirmedPage />} />
           <Route path="/rebook" element={<RebookOptions />} />

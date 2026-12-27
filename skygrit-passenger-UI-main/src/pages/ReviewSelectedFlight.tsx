@@ -7,6 +7,7 @@ import LoadingState from "../components/Atoms/LoadingState";
 import { api } from "../lib/api";
 import { useLoad } from "../lib/useLoad";
 import ErrorNote from "../components/Atoms/ErrorNote";
+import type { ConfirmState } from "../types/dashboardTypes";
 import PassengersRebooked from "../components/PassengersRebooked";
 import { RebookDetails } from "../components/RebookFlightCards";
 
@@ -23,8 +24,13 @@ export default function ReviewSelectedFlightPage() {
     setAccepting(true);
     setFailed("");
     try {
-      await api.selectRebookFlight(selectedFlight.id);
-      navigate(`/rebook/${selectedFlight.id}/confirmed`);
+      const f = selectedFlight;
+      const ticket = await api.requestCode({ type: "rebook", flightId: f.id });
+      const next: ConfirmState = {
+        ticket, heading: "Confirm your rebooking", button: "Confirm rebooking", back: { to: `/rebook/${f.id}` },
+        summary: [["New flight", f.flightNumber], ["Route", `${f.from.city} to ${f.to.city}`], ["Departs", `${f.date}, ${f.departTime}`]],
+      };
+      navigate("/confirm", { state: next });
     } catch (e) {
       setFailed((e as Error).message);
       setAccepting(false);
@@ -92,7 +98,7 @@ export default function ReviewSelectedFlightPage() {
             className="focus-ring rounded-lg bg-brand-700 px-6 py-3 text-sm font-semibold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-70"
             onClick={handleAccept}
           >
-            {accepting ? "Confirming..." : "Confirm Rebooking"}
+            {accepting ? "Sending your code..." : "Confirm Rebooking"}
           </button>
         </div>
       </div>

@@ -8,6 +8,7 @@ import HotelCard from "../components/HotelCard";
 import { api } from "../lib/api";
 import { useLoad } from "../lib/useLoad";
 import ErrorNote from "../components/Atoms/ErrorNote";
+import type { ConfirmState } from "../types/dashboardTypes";
 
 export default function RequestAccommodationPage() {
   const navigate = useNavigate();
@@ -19,8 +20,13 @@ export default function RequestAccommodationPage() {
     setSelectingId(hotelId);
     setFailed("");
     try {
-      const res = await api.selectHotel(hotelId);
-      navigate("/accommodation/confirmed", { state: { result: res.result } });
+      const ticket = await api.requestCode({ type: "hotel", hotelId });
+      const stay = data!.accommodationStay;
+      const next: ConfirmState = {
+        ticket, heading: "Confirm your hotel", button: "Book hotel", back: { to: "/accommodation" },
+        summary: [["Hotel", data!.hotels.find((h) => h.id === hotelId)?.name ?? "-"], ["Check-in", `${stay.checkInDate}, ${stay.checkInTime}`], ["Check-out", `${stay.checkOutDate}, ${stay.checkOutTime}`]],
+      };
+      navigate("/confirm", { state: next });
     } catch (e) {
       setFailed((e as Error).message);
       setSelectingId(null);

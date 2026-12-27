@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import PageContainer from "../components/PageContainer";
 import BackLink from "../components/Atoms/BackLink";
 import StatusBanner from "../components/Atoms/StatusBanner";
@@ -13,32 +13,34 @@ import { useLoad } from "../lib/useLoad";
 import ErrorNote from "../components/Atoms/ErrorNote";
 import FileDrop from "../components/FileDrop";
 import type { PickedFile } from "../components/FileDrop";
-import type { Booking, CurrentUser, RefundCheck, RefundMethodId } from "../types/dashboardTypes";
+import type { Booking, ConfirmState, CurrentUser, RefundCheck, RefundMethodId, RefundPayload } from "../types/dashboardTypes";
 
 export default function RequestRefundPage() {
+  // Coming back from the code page keeps what was already filled in.
+  const saved = useLocation().state as RefundPayload | null;
   const { data, error, reload } = useLoad(async () => {
-    const [booking, reasons, user] = await Promise.all([api.getBooking(), api.getRefundReasons(), api.getCurrentUser()]);
-    return { booking, reasons, user };
+    const [booking, reasons, user, savedCheck] = await Promise.all([api.getBooking(), api.getRefundReasons(), api.getCurrentUser(), saved ? api.checkRefundReason(saved.reason) : null]);
+    return { booking, reasons, user, savedCheck };
   });
   if (!data) return <PageContainer><LoadingState label="Loading your refund details..." error={error} onRetry={reload} /></PageContainer>;
-  return <RefundForm {...data} />;
+  return <RefundForm {...data} saved={saved} />;
 }
 
-function RefundForm({ booking, reasons, user }: { booking: Booking; reasons: string[]; user: CurrentUser }) {
+function RefundForm({ booking, reasons, user, saved, savedCheck }: { booking: Booking; reasons: string[]; user: CurrentUser; saved: RefundPayload | null; savedCheck: RefundCheck | null }) {
   const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
   const [failed, setFailed] = useState("");
-  const [reason, setReason] = useState("");
-  const [check, setCheck] = useState<RefundCheck | null>(null);
+  const [reason, setReason] = useState(saved?.reason ?? "");
+  const [check, setCheck] = useState(savedCheck);
   const [checking, setChecking] = useState(false);
   const [checkFailed, setCheckFailed] = useState("");
   const latest = useRef(0);
-  const [selectedMethod, setSelectedMethod] = useState<RefundMethodId>("original");
-  const [email, setEmail] = useState(user.email);
-  const [payer, setPayer] = useState<"passenger" | "third-party">("passenger");
-  const [proof, setProof] = useState<PickedFile[]>([]);
-  const [documents, setDocuments] = useState<PickedFile[]>([]);
-  const [message, setMessage] = useState("");
+  const [selectedMethod, setSelectedMethod] = useState<RefundMethodId>(saved?.method ?? "original");
+  const [email, setEmail] = useState(saved?.email ?? user.email);
+  const [payer, setPayer] = useState<"passenger" | "third-party">(saved?.payer ?? "passenger");
+  const [proof, setProof] = useState<PickedFile[]>(saved?.proof ? [saved.proof] : []);
+  const [documents, setDocuments] = useState<PickedFile[]>(saved?.documents ?? []);
+  const [message, setMessage] = useState(saved?.message ?? "");
 
   /* The amount and the rest of the form stay hidden until the reason has been checked. */
   async function chooseReason(next: string) {
@@ -65,8 +67,14 @@ function RefundForm({ booking, reasons, user }: { booking: Booking; reasons: str
     setSubmitting(true);
     setFailed("");
     try {
-      const res = await api.submitRefundRequest({ method: selectedMethod, email, reason, payer, message, documents, proof: payer === "third-party" ? proof[0] : undefined });
-      navigate("/refund/submitted", { state: { result: res.result } });
+      const payload: RefundPayload = { method: selectedMethod, email, reason, payer, message, documents, proof: payer === "third-party" ? proof[0] : undefined };
+      const ticket = await api.requestCode({ type: "refund", payload });
+      const method = check.methods.find((m) => m.id === selectedMethod) ?? check.methods[0];
+      const next: ConfirmState = {
+        ticket, heading: "Confirm your refund request", button: "Submit refund request", back: { to: "/refund", state: payload },
+        summary: [["Refund for", `Flight ${flight.flightNumber}`], ["Reason", reason], ["Paid to", method.title], ["Amount", refundAmountText(method.amount)]],
+      };
+      navigate("/confirm", { state: next });
     } catch (e) {
       setFailed((e as Error).message);
       setSubmitting(false);
@@ -249,7 +257,7 @@ function RefundForm({ booking, reasons, user }: { booking: Booking; reasons: str
                 <div>
                   <p className="text-sm font-semibold text-slate-900">Acknowledgement Letter / Proof of Payment *</p>
                   <p className="mt-1 mb-3 text-sm text-amber-800">Since the payment was made by a third party, please upload a signed acknowledgement letter or proof of payment authorising this refund request.</p>
-                  <FileDrop label="Acknowledgement letter or proof of payment" hint="PDF, JPG, PNG up to 10 MB each" files={proof} onChange={setProof} />
+                  <FileDrop label="Acknowledgement letter or proof of payment" hint="PDF, JPG, PNG up to 5 MB each" files={proof} onChange={setProof} />
                 </div>
               )}
               <div>
@@ -259,7 +267,7 @@ function RefundForm({ booking, reasons, user }: { booking: Booking; reasons: str
               </div>
               <div>
                 <p className="mb-2 text-sm font-semibold text-slate-900">Supporting Documents</p>
-                <FileDrop multiple label="Supporting documents" hint="Boarding passes, receipts, correspondence — PDF, JPG, PNG up to 10 MB each" files={documents} onChange={setDocuments} />
+                <FileDrop multiple label="Supporting documents" hint="Boarding passes, receipts, correspondence — PDF, JPG, PNG up to 5 MB each" files={documents} onChange={setDocuments} />
               </div>
             </div>
 
@@ -278,7 +286,7 @@ function RefundForm({ booking, reasons, user }: { booking: Booking; reasons: str
                 disabled={submitting}
                 className="focus-ring rounded-lg bg-brand-700 px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-70"
               >
-                {submitting ? "Submitting..." : "Submit Refund Request"}
+                {submitting ? "Sending your code..." : "Continue"}
               </button>
             </div>
             </>}

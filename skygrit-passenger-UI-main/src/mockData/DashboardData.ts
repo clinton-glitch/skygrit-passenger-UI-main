@@ -2,6 +2,7 @@ import type {
   AccommodationStay,
   Booking,
   CompensationOption,
+  Conversation,
   DisruptionCause,
   Flight,
   Hotel,
@@ -205,6 +206,14 @@ export const activeRequests: RequestDetail[] = [
     ],
   },
 ];
+
+/* What has been said and sent about each sample request, by its id. */
+export const requestConversations: Record<string, Conversation> = {
+  r1: {
+    messages: [{ id: "m1", from: "airline", body: "Hello Michael, we have received your refund request and are reviewing it. Please add your boarding pass if you still have it.", sentAt: "Nov 16, 9:20 AM" }],
+    documents: [{ id: "d1", name: "ticket-receipt.pdf", size: "184 KB", addedAt: "Nov 15, 10:30 AM" }],
+  },
+};
 
 /* What was paid for the ticket. Refund amounts are worked out from this. */
 export const farePaid = [

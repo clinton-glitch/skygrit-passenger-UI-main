@@ -7,6 +7,7 @@ import EmptyPage from "../components/Atoms/EmptyPage";
 import ErrorNote from "../components/Atoms/ErrorNote";
 import LoadingState from "../components/Atoms/LoadingState";
 import StatusBadge, { statusToTone } from "../components/Atoms/StatusBadge";
+import RequestConversation from "../components/RequestConversation";
 import StatusStepper from "../components/StatusStepper";
 import { api } from "../lib/api";
 import { naira } from "../lib/brand";
@@ -70,14 +71,21 @@ export default function RequestStatusPage({ type }: { type: "Refund" | "Compensa
                 {r.amount > 0 && fact(r.status === "Approved" ? "Approved Amount" : "Estimated Amount", naira(r.amount), true)}
               </dl>
             </div>
+            <RequestConversation id={r.id} open={["Pending", "Review", "In Progress"].includes(r.status)} />
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
             <h2 className="border-b border-slate-100 pb-5 text-lg font-bold">Manage Request</h2>
             {r.status === "Approved" ? (
               <p className="mt-5 leading-7 text-slate-600">Your {refund ? "refund" : "claim"} has been approved. {refund ? "The money will follow within the processing time shown." : "We'll send the details to your email address."}</p>
+            ) : r.status === "Processing" ? (
+              <p className="mt-5 leading-7 text-slate-600">Your {refund ? "refund" : "compensation"} is being arranged. We'll email you when it's done.</p>
+            ) : r.status === "Completed" ? (
+              <p className="mt-5 leading-7 text-slate-600">Your {refund ? "refund" : "claim"} is complete. There is nothing more you need to do.</p>
+            ) : r.status === "Failed" ? (
+              <p className="mt-5 leading-7 text-slate-600">We couldn't complete this {refund ? "refund" : "claim"}. {r.note} Send us a message on this page and we'll help you sort it out.</p>
             ) : r.status === "Declined" ? (
-              <p className="mt-5 leading-7 text-slate-600">We're sorry, this {refund ? "refund request" : "claim"} was declined. Please contact our support team if you have questions or want to ask for another review.</p>
+              <p className="mt-5 leading-7 text-slate-600">We're sorry, this {refund ? "refund request" : "claim"} was declined. {r.note} Send us a message on this page if you have questions or want another review.</p>
             ) : left ? (
               <>
                 <p className="mt-5 leading-7 text-slate-600">{refund ? "If you have changed your mind or wish to select an alternative option like Rebooking, you can cancel this refund request before it is processed." : "If you have changed your mind, you can cancel this claim before it is processed."}</p>
