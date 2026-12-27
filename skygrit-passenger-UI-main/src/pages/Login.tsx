@@ -22,10 +22,10 @@ const Login = () => {
     <div className="grid min-h-screen bg-white lg:grid-cols-[34.6%_1fr]">
       <div className="flex flex-col items-center px-6 py-10">
         <div className="flex w-full max-w-[416px] flex-1 flex-col">
-          <button type="button" onClick={() => window.history.back()} className="focus-ring inline-flex items-center gap-2 self-start font-medium text-brand-700 hover:underline">
+          <a href={brand.website} className="focus-ring inline-flex items-center gap-2 self-start font-medium text-brand-700 hover:underline">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             {brand.backTo}
-          </button>
+          </a>
 
           <main className="my-auto py-12">
             <h1 className="text-[40px] leading-[46px] font-semibold text-[#263238]">Post-Booking Management Portal</h1>
