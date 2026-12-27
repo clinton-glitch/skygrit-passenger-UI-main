@@ -6,6 +6,7 @@ import type {
   Hotel,
   Passenger,
   RequestDetail,
+  TicketStatus,
 } from "../types/dashboardTypes";
 
 export const currentUser = {
@@ -183,17 +184,29 @@ export const activeRequests: RequestDetail[] = [
 ];
 
 /* What was paid for the ticket. Refund amounts are worked out from this. */
-export const ticketPrice = 610000;
+export const farePaid = [
+  { label: "Base Fare", amount: 594000 },
+  { label: "Taxes & Govt. Fees", amount: 10000 },
+  { label: "Fuel Surcharge", amount: 5000 },
+  { label: "Airport Service Fees", amount: 1000 },
+  { label: "Ancillary (Seat + Bag)", amount: 0 },
+];
 export const voucherBonus = 0.1;
 
-/* Sample refund rules, one for each reason. Replace these with the airline's own policy.
-   share is the part of the ticket price that is refunded. null means staff decide. */
-export const refundRules: { reason: string; share: number | null }[] = [
-  { reason: "Flight Cancelled by Airline", share: 1 },
-  { reason: "Flight Delayed", share: 1 },
-  { reason: "Schedule Change", share: 1 },
-  { reason: "Personal / Medical Reasons", share: 0.5 },
-  { reason: "Other", share: null },
+/* What the airline's records say happened to this ticket. */
+export const ticketStatus: TicketStatus = "cancelled";
+
+/* Refund rules from the "Airline Cancellation & Refund rules" tab, using the Yanky ticket class.
+   status is what the airline's records must say for the reason to apply.
+   base and other are the parts of the base fare and of the remaining charges that are refunded.
+   A reason without rates is decided by staff. */
+export const refundRules: { reason: string; status?: TicketStatus; rates?: { base: number; other: number; penalty: number } }[] = [
+  { reason: "Flight Cancellation by Airline", status: "cancelled", rates: { base: 1, other: 1, penalty: 0 } },
+  { reason: "Delay (3 hours or more)", status: "delayed", rates: { base: 0.7, other: 0.01, penalty: 1000 } },
+  { reason: "Personal Reason (48 hours or more before the flight)", status: "on-time", rates: { base: 1, other: 1, penalty: 500 } },
+  { reason: "Missed Flight", status: "missed", rates: { base: 0.5, other: 0.01, penalty: 1500 } },
+  { reason: "No Show", status: "no-show", rates: { base: 1, other: 0, penalty: 10000 } },
+  { reason: "Other" },
 ];
 
 export const accommodationStay: AccommodationStay = {

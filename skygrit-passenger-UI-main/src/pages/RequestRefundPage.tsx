@@ -8,7 +8,7 @@ import StatusBadge from "../components/Atoms/StatusBadge";
 import LoadingState from "../components/Atoms/LoadingState";
 import RadioSelectCard from "../components/RadioSelectCard";
 import { api } from "../lib/api";
-import { refundAmountText } from "../lib/brand";
+import { naira, refundAmountText } from "../lib/brand";
 import { useLoad } from "../lib/useLoad";
 import ErrorNote from "../components/Atoms/ErrorNote";
 import FileDrop from "../components/FileDrop";
@@ -58,7 +58,7 @@ function RefundForm({ booking, reasons, user }: { booking: Booking; reasons: str
   }
 
   async function handleSubmit() {
-    if (!check) return;
+    if (!check || !check.methods.length) return;
     if (check.needsMessage && !message.trim()) return setFailed("Please tell us what happened in the message box.");
     if (!/^\S+@\S+\.\S+$/.test(email)) return setFailed("Please enter a valid email address.");
     if (payer === "third-party" && !proof.length) return setFailed("Please add the acknowledgement letter or proof of payment.");
@@ -74,6 +74,7 @@ function RefundForm({ booking, reasons, user }: { booking: Booking; reasons: str
   }
 
   const flight = booking.originalFlight;
+  const eligible = !!check && check.outcome !== "not-eligible";
   const selectedTotal = check?.methods.find((m) => m.id === selectedMethod)?.amount ?? null;
 
   return (
@@ -151,7 +152,37 @@ function RefundForm({ booking, reasons, user }: { booking: Booking; reasons: str
               )}
             </div>
 
-            {check && <>
+            {eligible && <>
+            {check.breakdown.length > 0 && (
+              <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+                <h2 className="text-base font-bold text-slate-900">Refund Breakdown</h2>
+                <table className="mt-4 w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-slate-500">
+                      <th scope="col" className="pb-2 text-left font-medium">Charge</th>
+                      <th scope="col" className="pb-2 text-right font-medium">You paid</th>
+                      <th scope="col" className="pb-2 text-right font-medium">You get back</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {check.breakdown.map((row) => (
+                      <tr key={row.label} className="border-b border-slate-100">
+                        <th scope="row" className="py-2.5 text-left font-normal text-slate-700">{row.label}</th>
+                        <td className="py-2.5 text-right tabular-nums text-slate-500">{row.paid === null ? "-" : naira(row.paid)}</td>
+                        <td className={`py-2.5 text-right font-semibold tabular-nums ${row.amount < 0 ? "text-red-700" : "text-slate-800"}`}>{row.amount < 0 ? `-${naira(-row.amount)}` : naira(row.amount)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="font-bold text-slate-900">
+                      <th scope="row" className="pt-3 text-left">Refund amount</th>
+                      <td />
+                      <td className="pt-3 text-right tabular-nums">{refundAmountText(check.methods[0].amount)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
             <StatusBanner
               tone="info"
               title="Refund Policy Information"
@@ -253,7 +284,7 @@ function RefundForm({ booking, reasons, user }: { booking: Booking; reasons: str
             </>}
           </div>
 
-          {check && <aside className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 lg:sticky lg:top-24 lg:self-start">
+          {eligible && <aside className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 lg:sticky lg:top-24 lg:self-start">
             <h2 className="text-base font-bold text-slate-900">Flight Summary</h2>
 
             <div className="mt-4 flex items-center justify-between">

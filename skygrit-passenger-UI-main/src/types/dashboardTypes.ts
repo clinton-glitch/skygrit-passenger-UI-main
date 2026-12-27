@@ -112,15 +112,19 @@ export interface RefundMethodOption {
   bonusLabel?: string;
 }
 
+export type TicketStatus = "cancelled" | "delayed" | "on-time" | "missed" | "no-show";
+
 /* What the system finds when it checks a refund reason. */
 export interface RefundCheck {
   reason: string;
-  outcome: "full" | "partial" | "review";
+  outcome: "full" | "partial" | "review" | "not-eligible";
   title: string;
   message: string;
   subtitle: string;
   needsMessage: boolean;
+  /* Both are empty when the passenger is not eligible. */
   methods: RefundMethodOption[];
+  breakdown: { label: string; paid: number | null; amount: number }[];
 }
 
 export interface RefundSubmissionResult {

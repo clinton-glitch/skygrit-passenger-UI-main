@@ -5,12 +5,13 @@ import {
   compensationClaimEstimate,
   compensationOptions,
   currentUser,
+  farePaid,
   hotels,
   passengers,
   proposedFlight,
   rebookOptions,
   refundRules,
-  ticketPrice,
+  ticketStatus,
   voucherBonus,
 } from "../mockData/DashboardData";
 import type {
@@ -54,21 +55,28 @@ function addRequest(request: Pick<RequestDetail, "type" | "subtitle" | "referenc
   ];
 }
 
-/* Checks a refund reason against the refund rules and works out what the passenger can get. */
+/* Checks a refund reason against the airline's records and the refund rules, and works out what the passenger can get. */
 function checkReason(reason: string): RefundCheck {
   const rule = refundRules.find((r) => r.reason === reason);
   if (!rule) throw new Error("Please choose a reason for your refund.");
-  const { share } = rule;
-  const amount = share === null ? null : Math.round(ticketPrice * share);
-  const found = share === null
+  const { rates, status } = rule;
+  if (status && status !== ticketStatus) {
+    const match = refundRules.find((r) => r.status === ticketStatus);
+    return { reason, outcome: "not-eligible", title: "Not eligible for this reason", message: `This doesn't match our records for flight ${booking.originalFlight.flightNumber}.${match ? ` Choose "${match.reason}" to see your refund.` : ""}`, subtitle: "Not Eligible", needsMessage: false, methods: [], breakdown: [] };
+  }
+  const breakdown: RefundCheck["breakdown"] = rates ? farePaid.map((f, i) => ({ label: f.label, paid: f.amount, amount: Math.round(f.amount * (i ? rates.other : rates.base)) })) : [];
+  if (rates?.penalty) breakdown.push({ label: "Penalty Fee", paid: null, amount: -rates.penalty });
+  const amount = rates ? Math.max(0, breakdown.reduce((sum, row) => sum + row.amount, 0)) : null;
+  const found = amount === null
     ? { outcome: "review" as const, title: "Our team needs to review this request", message: "Tell us what happened in the message box below. We will confirm your refund amount by email after the review.", subtitle: "Refund Under Review" }
-    : share === 1
-      ? { outcome: "full" as const, title: "You can get a full refund", message: "This reason qualifies for the full price of your ticket.", subtitle: "Full Ticket Refund" }
-      : { outcome: "partial" as const, title: "You can get a partial refund", message: `For this reason, the refund is ${share * 100}% of your ticket price.`, subtitle: "Partial Ticket Refund" };
+    : amount === farePaid.reduce((sum, f) => sum + f.amount, 0)
+      ? { outcome: "full" as const, title: "Eligible for a full refund", message: "This reason qualifies for the full price of your ticket.", subtitle: "Full Ticket Refund" }
+      : { outcome: "partial" as const, title: "Eligible for a partial refund", message: "This reason covers part of your ticket price. The breakdown below shows how we worked it out.", subtitle: "Partial Ticket Refund" };
   return {
     reason,
     ...found,
-    needsMessage: share === null,
+    needsMessage: amount === null,
+    breakdown,
     methods: [
       { id: "original", title: "Original Payment Method", description: "Receive your refund to your Visa ending in 4242. Processing typically takes 5-7 business days depending on your bank.", amount },
       { id: "voucher", title: "Skygrit Travel Voucher", description: "Receive travel credits instantly via email. Valid for 12 months for any future Skygrit flight booking.", amount: amount === null ? null : Math.round(amount * (1 + voucherBonus)), bonusLabel: `+${voucherBonus * 100}% Bonus` },
@@ -120,6 +128,7 @@ export const api = {
     documents?: { name: string; size: string }[];
   }) => {
     const check = checkReason(payload.reason);
+    if (check.outcome === "not-eligible") throw new Error("You are not eligible for a refund for this reason.");
     const method = check.methods.find((m) => m.id === payload.method) ?? check.methods[0];
     const trackingId = `REF-${code(5)}`;
     const result: RefundSubmissionResult = { id: trackingId, trackingId, method: method.id, methodLabel: method.title, amount: method.amount, email: payload.email };
