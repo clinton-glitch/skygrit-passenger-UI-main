@@ -2,8 +2,10 @@ import type { Profile } from "../types/api";
 
 const BASE = `${(import.meta.env.VITE_API_URL as string | undefined) ?? "https://skygrit-backend-service.onrender.com"}/api/v1/passenger`;
 
-/* The server sleeps when nobody is using it and can take a few minutes to start, so a call may need to wait. */
+/* The server sleeps when nobody is using it and can take a few minutes to start. Until it is ready it either
+   refuses the connection or answers 502, 503 or 504, so keep asking for up to five minutes. */
 const LONGEST_WAIT = 90_000;
+const START_UP = 5 * 60_000;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class ApiError extends Error {
@@ -14,6 +16,7 @@ export class ApiError extends Error {
 /* ---- the signed-in passenger. Kept for this browser tab only. */
 export interface Session { token: string; expiresAt: number; profile: Profile; flight: string }
 const KEY = "skygrit-passenger";
+const NOT_READY = "We can't reach the airline's system right now. Please try again in a few minutes.";
 const EXPIRED = "Your session has ended. Please sign in again.";
 let session: Session | null = (() => { try { return JSON.parse(sessionStorage.getItem(KEY) ?? "null") as Session | null; } catch { return null; } })();
 
@@ -33,16 +36,19 @@ async function call(path: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers);
   if (token) headers.set("Authorization", `Bearer ${token}`);
   if (typeof init.body === "string") headers.set("Content-Type", "application/json");
-  /* Reading is safe to repeat. Anything that sends or changes something is tried once. */
-  const tries = !init.method || path === "/auth/login" ? 3 : 1;
+  /* Reading and signing in are safe to repeat. Anything that sends or changes something is tried once. */
+  const repeat = !init.method || path === "/auth/login";
+  const giveUp = Date.now() + START_UP;
   for (let i = 1; ; i++) {
+    const again = repeat && Date.now() < giveUp;
     try {
       const res = await fetch(BASE + path, { ...init, headers, signal: AbortSignal.timeout(LONGEST_WAIT) });
-      if (![502, 504].includes(res.status) || i === tries) return res;
+      const starting = [502, 503, 504].includes(res.status);
+      if (!again || !(starting || (res.status === 500 && i < 3))) return res;
     } catch {
-      if (i === tries) throw new ApiError("We can't reach the airline's system right now. Check your internet connection and try again.");
+      if (!again || !navigator.onLine) throw new ApiError(navigator.onLine ? NOT_READY : "You seem to be offline. Check your internet connection and try again.");
     }
-    await wait(2000 * i);
+    await wait(Math.min(2000 * i, 8000));
   }
 }
 
@@ -54,6 +60,7 @@ async function failure(res: Response) {
     const seconds = Number(res.headers.get("Retry-After"));
     return new ApiError(seconds > 0 ? `You've tried too many times. Please wait ${seconds < 90 ? `${seconds} seconds` : `${Math.ceil(seconds / 60)} minutes`} and try again.` : body?.message ?? "You've tried too many times. Please wait a few minutes and try again.", 429, code);
   }
+  if ([502, 503, 504].includes(res.status) && code !== "94") return new ApiError(NOT_READY, res.status, code);
   if (res.status >= 500 && code !== "94") return new ApiError("Something went wrong on the airline's side. Please try again in a few minutes.", res.status, code);
   return new ApiError(body?.message ?? "That didn't work. Please try again.", res.status, code);
 }

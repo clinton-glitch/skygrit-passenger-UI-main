@@ -79,14 +79,14 @@ export default function Login() {
               </div>}
               <div>
                 <label htmlFor="bookingDate" className="mb-2 block font-medium">Booking Date (Optional)</label>
-                <DatePickerField id="bookingDate" value={bookingDate} onChange={setBookingDate} placeholder="Enter booking date" maxDate={new Date()} />
+                <DatePickerField id="bookingDate" value={bookingDate} onChange={setBookingDate} placeholder="Enter booking date" />
               </div>
               {more && !isTicket && <div>
                 <label htmlFor="extra" className="mb-2 block font-medium">Ticket Number or First Name *</label>
                 <input id="extra" className={field} type="text" autoComplete="off" autoFocus value={extra} required onChange={(e) => setExtra(e.target.value)} />
               </div>}
               <ErrorNote>{failed}</ErrorNote>
-              {busy && slow && <p role="status" className="rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-800">This is taking longer than usual. Please keep this page open. It can take a few minutes.</p>}
+              {busy && slow && <p role="status" className="rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-800">The airline's system is starting up. Please keep this page open. You'll be signed in as soon as it's ready, usually within a few minutes.</p>}
               <button type="submit" disabled={busy} className="disabled:opacity-60 focus-ring h-14 w-full rounded-lg bg-brand-700 text-base font-medium text-white transition-colors hover:bg-brand-800">
                 {busy ? "Finding your booking..." : "Access Booking"}
               </button>
