@@ -32,7 +32,12 @@ export const toFlight = (o: Options, f: { id: string; flightNumber: string; oper
 const start = (o: Options) => Date.parse(o.flight.scheduledDeparture);
 const near = (o: Options, add: number) => o.flight.flightNumber.replace(/\d+$/, (n) => String(Number(n) + add));
 
-export const originalFlight = (o: Options) => flight(o, "original", start(o), 150, { arriveTime: "", date: day(o.flight.scheduledDeparture) });
+/* The disrupted flight itself. Only real details are shown: the server sends the cabin, and the arrival time and aircraft come from GET /flights. */
+export interface OriginalMore { arrivalAt?: string | null; cabinType?: string | null; aircraft?: string | null }
+export const originalFlight = (o: Options, more: OriginalMore = {}) => {
+  const cabin = more.cabinType ?? getSession()?.profile.flights.find((f) => f.flightNumber === o.flight.flightNumber)?.cabinType;
+  return flight(o, "original", start(o), 150, { arriveTime: more.arrivalAt ? clock(Date.parse(more.arrivalAt)) : "", date: day(o.flight.scheduledDeparture), cabinClass: plain(cabin), aircraft: more.aircraft ?? undefined });
+};
 export const proposedFlight = (o: Options) => flight(o, "sample-0", start(o) + DAY, 150, { flightNumber: near(o, 2), aircraft: "Boeing 737-800" });
 export const rebookFlights = (o: Options): Flight[] => [1, 2, 3].flatMap((d) => [
   flight(o, `sample-${d}a`, start(o) + d * DAY, 150, { flightNumber: near(o, 2) }),

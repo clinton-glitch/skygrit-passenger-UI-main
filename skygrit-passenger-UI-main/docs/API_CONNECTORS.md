@@ -19,9 +19,12 @@ All paths start with `/api/v1/passenger`, use the passenger token and the usual 
 
 ```json
 { "proposedFlightId": "f1",
+  "original": { "arrivalAt": "2027-01-26T15:15:00Z", "cabinType": "ECONOMY", "aircraft": "Boeing 737-800" },
   "flights": [{ "id": "f1", "flightNumber": "WB556", "operatedBy": "RwandAir", "departureAt": "2027-01-27T12:45:00Z", "arrivalAt": "2027-01-27T15:15:00Z",
                 "cabinType": "ECONOMY", "aircraft": "Boeing 737-800", "stops": 0, "stopCode": null, "seatsLeft": 4 }] }
 ```
+
+`original` fills in the disrupted flight shown under "Replaces Your Previous Booking". Until it is sent, the aircraft there says "Not provided".
 
 `proposedFlightId` is the flight shown under "Accept Alternative Flight". All flights are shown under "Rebook Flight". `aircraft`, `stops`, `stopCode` and `seatsLeft` are optional.
 
@@ -45,4 +48,9 @@ Empty body. Returns the request with the new status `CANCELLED`. Allowed for 48 
 
 ## POST /auth/login
 
-Accept `ticketNumber` with `lastName` when `bookingReference` is missing.
+A ticket number belongs to one passenger, while a PNR can be shared by many. So:
+
+- **Ticket number and last name must be enough.** Make `bookingReference` optional: `{ "ticketNumber": "230-1234567890", "lastName": "Musa" }`. Today this returns 400 / `90` "bookingReference is required", and the app has to ask for the PNR.
+- With a PNR, the app now always sends `ticketNumber` too (or `firstName` for bookings without ticket numbers).
+- Compare ticket numbers by their digits only. Today `2301234567890` doesn't match `230-1234567890`.
+- Keep the limit on attempts, counted per ticket number when there is no PNR, and the same 401 / `97` reply for every mismatch.

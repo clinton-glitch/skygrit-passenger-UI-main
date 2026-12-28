@@ -8,6 +8,9 @@ import { brand } from "../lib/brand";
 import { wake } from "../lib/http";
 import type { ApiError } from "../lib/http";
 
+/* The server stores ticket numbers as 230-1234567890, so any other way of typing one is changed to that. */
+const ticket = (typed: string) => { const n = typed.replace(/\D/g, ""); return n.length === 13 ? `${n.slice(0, 3)}-${n.slice(3)}` : typed.replace(/\s/g, "").toUpperCase(); };
+
 const field = "h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-base text-slate-900 outline-none placeholder:text-slate-500 focus:border-brand-700 focus:ring-1 focus:ring-brand-700";
 
 export default function Login() {
@@ -15,9 +18,10 @@ export default function Login() {
   const news = (useLocation().state as { news?: string } | null)?.news;
   const [pnr, setPnr] = useState("");
   const [lastName, setLastName] = useState("");
-  /* Asked for only when two passengers on the booking share a last name. */
+  /* Many passengers can share a PNR, so it is followed by the ticket number. Some bookings have no ticket number: those use the first name. */
   const [more, setMore] = useState(false);
   const [extra, setExtra] = useState("");
+  const [byName, setByName] = useState(false);
   /* Asked for only while the server can't find a booking by ticket number alone. */
   const [needPnr, setNeedPnr] = useState(false);
   const [ticketPnr, setTicketPnr] = useState("");
@@ -32,17 +36,18 @@ export default function Login() {
 
   async function handleLogin(e: FormEvent) {
     e.preventDefault();
+    if (!isTicket && !more) { setMore(true); setFailed(""); return; }
     setBusy(true); setFailed(""); setSlow(false);
     const timer = setTimeout(() => setSlow(true), 6000);
     try {
       const x = extra.trim();
-      await api.signIn({ lastName: lastName.trim(), ...(isTicket ? { ticketNumber: code, ...(ticketPnr.trim() ? { bookingReference: ticketPnr.replace(/\s/g, "").toUpperCase() } : {}) } : { bookingReference: code }), ...(more && x ? (/\d/.test(x) ? { ticketNumber: x } : { firstName: x }) : {}) });
+      await api.signIn({ lastName: lastName.trim(), ...(isTicket ? { ticketNumber: ticket(code), ...(ticketPnr.trim() ? { bookingReference: ticketPnr.replace(/\s/g, "").toUpperCase() } : {}) } : { bookingReference: code }), ...(isTicket ? {} : byName ? { firstName: x } : { ticketNumber: ticket(x) }) });
       navigate("/dashboard", { replace: true });
     } catch (err) {
       const problem = err as ApiError;
-      if (problem.code === "89") { setMore(true); setFailed(more ? "That still matches more than one passenger. Please enter the ticket number instead." : "More than one passenger on this booking has that last name. Please enter your ticket number or first name."); }
-      else if (problem.code === "90" && isTicket && !ticketPnr.trim()) { setNeedPnr(true); setFailed("Please also enter your PNR so we can find your booking."); }
-      else setFailed(problem.code === "97" ? "We couldn't find a disrupted booking with these details. Check your PNR and last name, then try again." : problem.message);
+      if (problem.code === "89") { setByName(false); setExtra(""); setFailed("More than one passenger matches that name. Please enter your ticket number."); }
+      else if (problem.code === "90" && isTicket && !ticketPnr.trim()) { setNeedPnr(true); setFailed("We can't find bookings by ticket number alone yet. Please add your PNR."); }
+      else setFailed(problem.code === "97" ? "We couldn't find a disrupted booking with these details. Check them against your ticket, then try again." : problem.message);
       setBusy(false);
     }
     clearTimeout(timer);
@@ -65,7 +70,7 @@ export default function Login() {
             <form className="mt-8 flex flex-col gap-5" onSubmit={handleLogin}>
               <div>
                 <label htmlFor="pnr" className="mb-2 block font-medium">PNR/Ticket Number *</label>
-                <input id="pnr" className={field} type="text" autoComplete="off" autoCapitalize="characters" value={pnr} placeholder="Enter PNR/Ticket Number" required onChange={(e) => setPnr(e.target.value)} />
+                <input id="pnr" className={field} type="text" autoComplete="off" autoCapitalize="characters" value={pnr} placeholder="Enter PNR/Ticket Number" required onChange={(e) => setPnr(e.target.value)} onBlur={() => { if (code.length >= 5 && !isTicket) setMore(true); }} />
               </div>
               <div>
                 <label htmlFor="lastname" className="mb-2 block font-medium">Last Name *</label>
@@ -76,8 +81,9 @@ export default function Login() {
                 <input id="ticket-pnr" className={field} type="text" autoComplete="off" autoCapitalize="characters" maxLength={10} value={ticketPnr} placeholder="Enter PNR" onChange={(e) => setTicketPnr(e.target.value)} />
               </div>}
               {more && !isTicket && <div>
-                <label htmlFor="extra" className="mb-2 block font-medium">Ticket Number or First Name *</label>
-                <input id="extra" className={field} type="text" autoComplete="off" autoFocus value={extra} required onChange={(e) => setExtra(e.target.value)} />
+                <label htmlFor="extra" className="mb-2 block font-medium">{byName ? "First Name" : "Ticket Number"} *</label>
+                <input id="extra" className={field} type="text" autoComplete={byName ? "given-name" : "off"} placeholder={byName ? "Enter first name" : "e.g. 230-1234567890"} aria-describedby="extra-hint" value={extra} required onChange={(e) => setExtra(e.target.value)} />
+                <p id="extra-hint" className="mt-2 text-sm text-slate-500">{byName ? "As it appears on the booking. " : "Several passengers can share a PNR, so this tells us which one is you. "}<button type="button" onClick={() => { setByName(!byName); setExtra(""); setFailed(""); }} className="focus-ring font-medium text-brand-700 hover:underline">{byName ? "Use my ticket number" : "I don't have a ticket number"}</button></p>
               </div>}
               <ErrorNote>{failed}</ErrorNote>
               {busy && slow && <p role="status" className="rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-800">The airline's system is starting up. Please keep this page open. You'll be signed in as soon as it's ready, usually within a few minutes.</p>}

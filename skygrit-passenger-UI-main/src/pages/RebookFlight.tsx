@@ -1,9 +1,8 @@
 import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLoad } from "../lib/useLoad";
 import { api } from "../lib/api";
-import { originalFlight } from "../lib/choices";
 import { getFlights } from "../lib/connectors";
 import NotOffered from "../components/NotOffered";
 import PageContainer from "../components/PageContainer";
@@ -15,6 +14,7 @@ export const RebookOptions = () => {
   const navigate = useNavigate();
   const { data, error, reload } = useLoad(async () => { const o = await api.getOptions(); return { o, ...(await getFlights(o)) }; });
   const [shift, setShift] = useState(0);
+  const picker = useRef<HTMLInputElement>(null);
 
   if (!data) {
     return (
@@ -25,13 +25,16 @@ export const RebookOptions = () => {
   }
 
   if (!data.o.options.some((o) => o.category === "REBOOKING")) return <NotOffered options={data.o} title="Rebooking" />;
-  const original = originalFlight(data.o), rebook = data.flights;
+  const { original, flights: rebook } = data;
   // Opens on the first day with flights; the arrows move one day at a time.
-  const searchDate = new Date(`${rebook[0]?.isoDate ?? original.isoDate}T00:00`);
+  const first = `${rebook[0]?.isoDate ?? original.isoDate}T00:00`;
+  const searchDate = new Date(first);
   searchDate.setDate(searchDate.getDate() + shift);
   const iso = `${searchDate.getFullYear()}-${String(searchDate.getMonth() + 1).padStart(2, "0")}-${String(searchDate.getDate()).padStart(2, "0")}`;
   const flights = rebook.filter((f) => f.isoDate === iso);
   const { from, to } = original;
+  const openCalendar = () => { try { picker.current?.showPicker(); } catch { picker.current?.focus(); picker.current?.click(); } };
+  const pick = (day: string) => { if (day >= original.isoDate) setShift(Math.round((Date.parse(`${day}T00:00`) - Date.parse(first)) / 86_400_000)); };
   const formattedDate = searchDate.toLocaleDateString("en-US", {
     weekday: "short",
     month: "short",
@@ -74,9 +77,13 @@ export const RebookOptions = () => {
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
-            <span className="flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-800">
-              <Calendar className="h-4 w-4 text-brand-600" aria-hidden="true" />
-              {formattedDate}
+            <span className="relative">
+              <button type="button" aria-label={`Choose a date, now ${formattedDate}`} onClick={openCalendar} className="focus-ring flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-4 text-sm font-semibold whitespace-nowrap text-slate-800 hover:bg-slate-50">
+                <Calendar className="h-4 w-4 text-brand-600" aria-hidden="true" />
+                {formattedDate}
+              </button>
+              {/* The device's own calendar, opened by the button above. */}
+              <input ref={picker} type="date" tabIndex={-1} aria-hidden="true" min={original.isoDate} value={iso} onChange={(e) => pick(e.target.value)} className="pointer-events-none absolute inset-0 h-full w-full opacity-0" />
             </span>
             <button
               type="button"

@@ -5,7 +5,6 @@ import BackLink from "../components/Atoms/BackLink";
 import StatusBanner from "../components/Atoms/StatusBanner";
 import LoadingState from "../components/Atoms/LoadingState";
 import { api } from "../lib/api";
-import { originalFlight } from "../lib/choices";
 import { getFlights } from "../lib/connectors";
 import { DISRUPTION } from "../lib/words";
 import NotOffered from "../components/NotOffered";
@@ -66,7 +65,7 @@ export default function ReviewAlternativeFlightPage() {
             />
 
             <ProposedFlightCard flight={flight} />
-            <OriginalFlightPreview flight={originalFlight(data.o)} />
+            <OriginalFlightPreview flight={data.original} />
           </div>
 
           <div className="space-y-4 lg:sticky lg:top-24 lg:self-start">

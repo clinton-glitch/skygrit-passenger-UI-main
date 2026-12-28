@@ -1,6 +1,7 @@
 import type { Options, Profile, RequestView } from "../types/api";
 import type { Flight, Hotel } from "../types/choices";
-import { hotels as sampleHotels, proposedFlight, rebookFlights, stay as sampleStay, toFlight } from "./choices";
+import type { OriginalMore } from "./choices";
+import { hotels as sampleHotels, originalFlight, proposedFlight, rebookFlights, stay as sampleStay, toFlight } from "./choices";
 import { http, optional } from "./http";
 import { day } from "./words";
 
@@ -10,11 +11,12 @@ const json = (method: string, body: unknown): RequestInit => ({ method, body: JS
 
 /* GET /passenger/flights */
 interface ApiFlight { id: string; flightNumber: string; operatedBy?: string; departureAt: string; arrivalAt: string; cabinType?: string; aircraft?: string; stops?: number; stopCode?: string; seatsLeft?: number }
-export async function getFlights(o: Options): Promise<{ proposed: Flight; flights: Flight[] }> {
-  const r = await optional<{ proposedFlightId?: string; flights: ApiFlight[] }>(`/flights?flightNumber=${encodeURIComponent(o.flight.flightNumber)}`);
-  if (!r?.flights?.length) return { proposed: proposedFlight(o), flights: rebookFlights(o) };
+export async function getFlights(o: Options): Promise<{ original: Flight; proposed: Flight; flights: Flight[] }> {
+  const r = await optional<{ proposedFlightId?: string; original?: OriginalMore; flights: ApiFlight[] }>(`/flights?flightNumber=${encodeURIComponent(o.flight.flightNumber)}`);
+  const original = originalFlight(o, r?.original);
+  if (!r?.flights?.length) return { original, proposed: proposedFlight(o), flights: rebookFlights(o) };
   const flights = r.flights.map((f) => toFlight(o, f));
-  return { flights, proposed: flights.find((f) => f.id === r.proposedFlightId) ?? flights[0] };
+  return { original, flights, proposed: flights.find((f) => f.id === r.proposedFlightId) ?? flights[0] };
 }
 
 /* GET /passenger/hotels */

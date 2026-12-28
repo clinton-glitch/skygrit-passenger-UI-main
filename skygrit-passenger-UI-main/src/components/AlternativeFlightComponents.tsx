@@ -43,7 +43,7 @@ export function OriginalFlightPreview({ flight }: OriginalFlightPreviewProps) {
           </div>
         </div>
 
-        <dl className="mt-6 grid grid-cols-2 gap-4 rounded-lg bg-white p-4 text-sm sm:w-1/2">
+        <dl className="mt-6 grid grid-cols-2 gap-4 rounded-lg bg-white p-4 text-sm sm:grid-cols-4">
           <div>
             <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">Flight Number</dt>
             <dd className="mt-1 font-semibold text-slate-500">{flight.flightNumber}</dd>
@@ -51,6 +51,14 @@ export function OriginalFlightPreview({ flight }: OriginalFlightPreviewProps) {
           <div>
             <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">Passengers</dt>
             <dd className="mt-1 font-semibold text-slate-500">{flight.passengers}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">Cabin Class</dt>
+            <dd className="mt-1 font-semibold text-slate-500">{flight.cabinClass || "Not provided"}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">Aircraft</dt>
+            <dd className="mt-1 font-semibold text-slate-500">{flight.aircraft || "Not provided"}</dd>
           </div>
         </dl>
       </div>
