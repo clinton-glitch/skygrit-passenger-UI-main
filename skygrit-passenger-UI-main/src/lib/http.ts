@@ -1,6 +1,6 @@
 import type { Profile } from "../types/api";
 
-const BASE = `${(import.meta.env.VITE_API_URL as string | undefined) ?? "https://skygrit-backend-service.onrender.com"}/api/v1/passenger`;
+const BASE = `${(import.meta.env.VITE_API_URL as string | undefined) ?? "https://skygrit-api.juneinfra.com"}/api/v1/passenger`;
 
 /* The server sleeps when nobody is using it and can take a few minutes to start. Until it is ready it either
    refuses the connection or answers 502, 503 or 504, so keep asking for up to five minutes. */
