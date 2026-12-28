@@ -13,7 +13,7 @@ All paths start with `/api/v1/passenger`, use the passenger token and the usual 
 | Send the choice | extra fields on `POST /requests/quote` | writes the choice in `note` |
 | Voucher, miles, bank or original payment | extra field on `POST /requests/quote` | writes the choice in `note` |
 | Cancel a request | `POST /requests/{reference}/cancel` | sends the airline the message "Please cancel this request." |
-| Sign in with a ticket number | `POST /auth/login` without `bookingReference` | asks for the PNR as well |
+| Sign in with a ticket number | `POST /auth/login` without `bookingReference` | finds the PNR in `src/lib/testTickets.ts` (test data only) |
 
 ## GET /flights
 
@@ -50,7 +50,7 @@ Empty body. Returns the request with the new status `CANCELLED`. Allowed for 48 
 
 A ticket number belongs to one passenger, while a PNR can be shared by many. So:
 
-- **Ticket number and last name must be enough.** Make `bookingReference` optional: `{ "ticketNumber": "230-1234567890", "lastName": "Musa" }`. Today this returns 400 / `90` "bookingReference is required", and the app has to ask for the PNR.
-- With a PNR, the app now always sends `ticketNumber` too (or `firstName` for bookings without ticket numbers).
+- **Ticket number and last name must be enough.** Make `bookingReference` optional: `{ "ticketNumber": "230-1234567890", "lastName": "Musa" }`. Today this returns 400 / `90` "bookingReference is required", and the app can only sign in the test passengers listed in `src/lib/testTickets.ts`. Delete that file once this works.
+- The login page asks only for the ticket number and last name. Please make sure every passenger has a ticket number, because those without one can't sign in.
 - Compare ticket numbers by their digits only. Today `2301234567890` doesn't match `230-1234567890`.
 - Keep the limit on attempts, counted per ticket number when there is no PNR, and the same 401 / `97` reply for every mismatch.
