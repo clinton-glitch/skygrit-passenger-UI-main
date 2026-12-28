@@ -35,13 +35,13 @@ export async function cancelRequest(reference: string) {
   await http(`${at}/messages`, json("POST", { body: CANCEL }));
 }
 
-/* POST /passenger/auth/login with a ticket number and last name. The server answers 400 / 90 until it can find a booking
+/* POST /passenger/auth/login with a ticket number and last name, and the PNR if the passenger gave it. The server answers 400 / 90 until it can find a booking
    without a PNR; until then the PNR comes from lib/testTickets.ts. */
-export interface SignIn { ticketNumber: string; lastName: string }
+export interface SignIn { ticketNumber: string; lastName: string; bookingReference?: string }
 export async function signIn(details: SignIn) {
   const send = (body: object) => http<{ accessToken: string; expiresAt: string; passenger: Profile }>("/auth/login", json("POST", body));
   try { return await send(details); } catch (e) {
-    if (!(e instanceof ApiError) || e.code !== "90") throw e;
+    if (!(e instanceof ApiError) || e.code !== "90" || details.bookingReference) throw e;
     const bookingReference = testPnr(details.ticketNumber);
     if (!bookingReference) throw new ApiError("No booking found", 401, "97");
     return send({ ...details, bookingReference });
