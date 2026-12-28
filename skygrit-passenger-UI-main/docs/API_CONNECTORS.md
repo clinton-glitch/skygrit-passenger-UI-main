@@ -51,6 +51,6 @@ Empty body. Returns the request with the new status `CANCELLED`. Allowed for 48 
 A ticket number belongs to one passenger, while a PNR can be shared by many. So:
 
 - **Ticket number and last name must be enough.** Make `bookingReference` optional: `{ "ticketNumber": "230-1234567890", "lastName": "Musa" }`. Today this returns 400 / `90` "bookingReference is required", and without a PNR the app can only sign in the test passengers listed in `src/lib/testTickets.ts`. Delete that file once this works.
-- The login page asks for the ticket number and last name. The PNR is optional there and is sent as `bookingReference` when given. Please make sure every passenger has a ticket number, because those without one can't sign in.
+- The login page accepts a ticket number by itself, or a PNR followed by the ticket number (or `firstName` for bookings without ticket numbers).
 - Compare ticket numbers by their digits only. Today `2301234567890` doesn't match `230-1234567890`.
 - Keep the limit on attempts, counted per ticket number when there is no PNR, and the same 401 / `97` reply for every mismatch.
