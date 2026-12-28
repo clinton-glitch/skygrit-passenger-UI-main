@@ -34,7 +34,7 @@ export default function DashboardPage() {
 }
 
 function Trip() {
-  const { data, error, reload } = useLoad(async () => { const [options, requests] = await Promise.all([api.getOptions(), api.getRequests()]); const asked = (await Promise.all(requests.map(async (r) => ((await api.cancelAsked(r).catch(() => false)) ? r.reference : "")))).filter(Boolean); return { ...options, requests, asked }; });
+  const { data, error, reload } = useLoad(async () => { const [options, requests] = await Promise.all([api.getOptions(), api.getRequests()]); const asked = (await Promise.all(requests.map(async (r) => ((await api.cancelAsked(r).catch(() => false)) ? r.reference : "")))).filter(Boolean); return { ...options, requests, asked }; }, 60_000);
   if (!data) return <LoadingState label="Loading your booking..." error={error} onRetry={reload} />;
 
   const known = getSession()?.profile.flights.find((f) => f.flightNumber === data.flight.flightNumber);
