@@ -63,6 +63,7 @@ export default function Login() {
           </a>
 
           <main className="my-auto py-12">
+            <img src={brand.logo} alt={brand.name} className="mb-6 h-16 w-44 object-contain object-left" />
             <h1 className="text-[40px] leading-[46px] font-semibold text-[#263238]">Post-Booking Management Portal</h1>
             <p className="mt-3 text-slate-500">Access your booking information</p>
             {news && <p role="status" className="mt-6 rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-800">{news}</p>}
