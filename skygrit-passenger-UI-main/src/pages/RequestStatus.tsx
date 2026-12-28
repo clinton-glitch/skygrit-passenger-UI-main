@@ -20,9 +20,9 @@ const NEXT: Record<Status, string> = {
   PENDING: "The airline has received your request and will review it.",
   IN_PROGRESS: "The airline is reviewing your request.",
   REVIEW: "The airline is taking a closer look at your request.",
-  APPROVED: "Your request has been approved. The airline will arrange it next.",
+  APPROVED: "Your request passed the checks and is being arranged.",
   PROCESSING: "Your request is being arranged.",
-  SUCCESSFUL: "Your request is complete.",
+  SUCCESSFUL: "Your request is approved and complete.",
   FAILED: "The airline couldn't complete this request.",
   DECLINED: "The airline declined this request.",
   CANCELLED: "This request was cancelled.",
@@ -34,10 +34,10 @@ function steps(r: RequestView): Step[] {
   const done = (label: string, ...s: Status[]): Step => ({ label, status: "done", timestamp: at(...s) ?? " " });
   const stage = { PENDING: 0, IN_PROGRESS: 1, REVIEW: 1, APPROVED: 2, PROCESSING: 3, SUCCESSFUL: 4, FAILED: 4, DECLINED: 2, CANCELLED: 2 }[r.status];
   const list: Step[] = [{ label: "Submitted", status: "done", timestamp: when(r.submittedAt) }];
-  list.push(stage > 1 ? done("In Review", "REVIEW", "IN_PROGRESS") : { label: "In Review", status: stage ? "current" : "pending", timestamp: at("REVIEW", "IN_PROGRESS") });
+  list.push(stage > 1 ? done("Review", "REVIEW", "IN_PROGRESS") : { label: "Review", status: stage ? "current" : "pending", timestamp: at("REVIEW", "IN_PROGRESS") });
   if (r.status === "DECLINED" || r.status === "CANCELLED") return [...list, done(STATUS[r.status], r.status)];
-  list.push(stage > 1 ? done("Approved", "APPROVED") : { label: "Approved", status: "pending" });
-  list.push(stage === 4 ? done(STATUS[r.status], r.status) : { label: stage === 3 ? "Being Arranged" : "Completed", status: stage === 3 ? "current" : "pending", timestamp: at("PROCESSING") });
+  list.push(stage === 4 ? done("In Progress", "APPROVED", "PROCESSING") : { label: "In Progress", status: stage > 1 ? "current" : "pending", timestamp: at("APPROVED", "PROCESSING") });
+  list.push(stage === 4 ? done(STATUS[r.status], r.status) : { label: "Approved", status: "pending" });
   return list;
 }
 

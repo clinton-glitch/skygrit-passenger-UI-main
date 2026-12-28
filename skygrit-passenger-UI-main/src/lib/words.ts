@@ -3,7 +3,9 @@ import type { LucideIcon } from "lucide-react";
 import type { Category, DisruptionType, Status } from "../types/api";
 import { getSession } from "./http";
 
-export const STATUS: Record<Status, string> = { PENDING: "Pending", IN_PROGRESS: "In Review", REVIEW: "In Review", APPROVED: "Approved", PROCESSING: "Processing", SUCCESSFUL: "Completed", FAILED: "Failed", DECLINED: "Declined", CANCELLED: "Cancelled" };
+/* The names in the "Skygrit Standard States" document, where Approved means it has been paid or arranged.
+   So the server's APPROVED (agreed, not done yet) is still In Progress here, and SUCCESSFUL is Approved. */
+export const STATUS: Record<Status, string> = { PENDING: "Pending", IN_PROGRESS: "In Progress", REVIEW: "Review", APPROVED: "In Progress", PROCESSING: "In Progress", SUCCESSFUL: "Approved", FAILED: "Declined", DECLINED: "Declined", CANCELLED: "Cancelled" };
 export const DISRUPTION: Record<DisruptionType, string> = { CANCELLATION: "Flight Cancelled", DELAY: "Flight Delayed", SCHEDULE_CHANGE: "Schedule Changed", MISSED_CONNECTION: "Missed Connection", DENIED_BOARDING: "Denied Boarding" };
 
 interface Words { path: string; icon: LucideIcon; title: string; text: string; name: string; button: string; note: string; noteHint: string }
