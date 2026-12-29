@@ -12,7 +12,7 @@ import type { Step } from "../components/StatusStepper";
 import CancelRequest from "../components/CancelRequest";
 import { api, hoursToCancel } from "../lib/api";
 import { useLoad } from "../lib/useLoad";
-import { OPTION, STATUS, day, money, plain, when } from "../lib/words";
+import { OPTION, REFUND_TIME, STATUS, day, money, plain, when } from "../lib/words";
 import type { Category, Fulfilment, RequestView, Status } from "../types/api";
 
 const box = "rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8";
@@ -89,7 +89,7 @@ function Details({ reference }: { reference: string }) {
           <div className="min-w-0 space-y-6">
             {got.length > 0 && <section className={box}><h2 className="border-b border-slate-100 pb-5 text-lg font-bold">What Was Arranged</h2>{facts(got)}</section>}
             <section className={box}><h2 className="border-b border-slate-100 pb-5 text-lg font-bold">Request Details</h2>
-              {facts([["Flight", r.flightNumber], ...(r.amountMinor == null ? [] : [[["APPROVED", "PROCESSING", "SUCCESSFUL"].includes(r.status) ? "Approved Amount" : "Estimated Amount", money(r.amountMinor, r.currency)] as [string, string]]), ["Last Updated", when(r.updatedAt)]])}
+              {facts([["Flight", r.flightNumber], ...(r.category === "REFUND" && !["SUCCESSFUL", "FAILED", "DECLINED", "CANCELLED"].includes(r.status) ? [["Estimated Processing Time", REFUND_TIME] as [string, string]] : []), ...(r.amountMinor == null ? [] : [[["APPROVED", "PROCESSING", "SUCCESSFUL"].includes(r.status) ? "Approved Amount" : "Estimated Amount", money(r.amountMinor, r.currency)] as [string, string]]), ["Last Updated", when(r.updatedAt)]])}
               {!!r.passengers?.length && <><h3 className="mt-7 text-sm text-slate-500">Passengers</h3><ul className="mt-1.5 space-y-1.5">{r.passengers.map((p) => <li key={p.ticketNumber} className="flex justify-between gap-6 font-semibold"><span>{p.firstName} {p.lastName}</span>{r.amountMinor != null && <span className="tabular-nums">{p.covered && p.amountMinor !== null ? money(p.amountMinor, r.currency) : "Not covered"}</span>}</li>)}</ul></>}
             </section>
             <RequestConversation key={String(asked)} id={r.reference} open={!["SUCCESSFUL", "FAILED", "DECLINED", "CANCELLED"].includes(r.status)} />

@@ -6,6 +6,8 @@ import { getSession } from "./http";
 /* The names in the "Skygrit Standard States" document, where Approved means it has been paid or arranged.
    So the server's APPROVED (agreed, not done yet) is still In Progress here, and SUCCESSFUL is Approved. */
 export const STATUS: Record<Status, string> = { PENDING: "Pending", IN_PROGRESS: "In Progress", REVIEW: "Review", APPROVED: "In Progress", PROCESSING: "In Progress", SUCCESSFUL: "Approved", FAILED: "Declined", DECLINED: "Declined", CANCELLED: "Cancelled" };
+/* How long a refund takes. Keep it the same as Refund Timeline in the control panel's policies: the server doesn't send that to passengers yet. */
+export const REFUND_TIME = "14 working days";
 export const DISRUPTION: Record<DisruptionType, string> = { CANCELLATION: "Flight Cancelled", DELAY: "Flight Delayed", SCHEDULE_CHANGE: "Schedule Changed", MISSED_CONNECTION: "Missed Connection", DENIED_BOARDING: "Denied Boarding" };
 
 interface Words { path: string; icon: LucideIcon; title: string; text: string; name: string; button: string; note: string; noteHint: string }

@@ -17,7 +17,7 @@ import type { ConfirmState, Draft } from "../lib/api";
 import { compensationOptions, withBonus } from "../lib/choices";
 import { getSession } from "../lib/http";
 import { useLoad } from "../lib/useLoad";
-import { DISRUPTION, OPTION, day, money, plain } from "../lib/words";
+import { DISRUPTION, OPTION, REFUND_TIME, day, money, plain } from "../lib/words";
 import type { Category, DisruptionType, Options, Terms } from "../types/api";
 
 const box = "rounded-xl border border-slate-200 bg-white p-5 sm:p-6";
@@ -107,7 +107,7 @@ function Form({ category, first }: { category: Category; first: Options }) {
       const draft: Draft = { ...f, note, bank: { accountNumber: f.bank.accountNumber.trim(), accountName: f.bank.accountName.trim(), bankCode: f.bank.bankCode.trim() } };
       const fullNote = `${category === "COMPENSATION" ? `Reason: ${f.reason}. ` : ""}${paid ? `Pay as: ${payAs}. ` : ""}${f.thirdParty ? THIRD_PARTY : ""}${note}`.trim();
       const quote = await api.quote(draft, { category, flightNumber: flight.flightNumber, tickets: f.tickets, ...(category === "REFUND" ? { reason: f.reason } : {}), ...(paid ? { payoutMethod: PAYOUT[f.pay] } : {}), ...(fullNote ? { note: fullNote } : {}) });
-      const next: ConfirmState = { quote, flightNumber: flight.flightNumber, reason: paid ? f.reason : "", count: f.tickets.length, extra: paid ? [["Paid as", payAs]] : [] };
+      const next: ConfirmState = { quote, flightNumber: flight.flightNumber, reason: paid ? f.reason : "", count: f.tickets.length, extra: paid ? [["Paid as", payAs], ...(category === "REFUND" ? [["Estimated processing time", REFUND_TIME] as [string, string]] : [])] : [] };
       navigate("/confirm", { state: next });
     } catch (err) {
       setFailed((err as Error).message);
@@ -166,8 +166,9 @@ function Form({ category, first }: { category: Category; first: Options }) {
 
               {paid && <section className={box}>
                 <h2 className="text-base font-bold">{category === "REFUND" ? "Refund Options" : "Compensation Preference"}</h2>
+                {category === "REFUND" && <p className="mt-1 text-sm text-slate-500">Estimated processing time: {REFUND_TIME}</p>}
                 {category === "REFUND" ? <div className="mt-4 space-y-4">
-                  <RadioSelectCard selected={f.pay === "original"} onSelect={() => set({ pay: "original" })} title="Original Payment Method" description="Receive your refund the way you paid. Processing time depends on your bank." valueLabel={text(amount)} />
+                  <RadioSelectCard selected={f.pay === "original"} onSelect={() => set({ pay: "original" })} title="Original Payment Method" description="Receive your refund the way you paid." valueLabel={text(amount)} />
                   <RadioSelectCard selected={f.pay === "voucher"} onSelect={() => set({ pay: "voucher" })} title="Skygrit Travel Voucher" description="Receive travel credit by email. Valid for 12 months for any future flight booking." valueLabel={text(amount === null ? null : withBonus(amount))} badge="+10% Bonus" />
                   <RadioSelectCard selected={f.pay === "bank"} onSelect={() => set({ pay: "bank" })} title="Bank Account" description="Give the account you'd like to be paid into." valueLabel={text(amount)} />
                 </div> : <div className="mt-4 grid gap-4 sm:grid-cols-2">{compensationOptions(amount, currency).map((o) => <CompensationOptionCard key={o.id} option={o} selected={f.pay === o.id} onSelect={() => set({ pay: o.id })} />)}</div>}
