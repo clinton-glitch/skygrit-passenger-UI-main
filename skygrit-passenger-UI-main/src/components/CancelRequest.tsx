@@ -3,7 +3,7 @@ import ErrorNote from "./Atoms/ErrorNote";
 import { api } from "../lib/api";
 import type { RequestView } from "../types/api";
 
-const look = "focus-ring rounded-lg border px-3 py-1.5 text-sm font-medium disabled:opacity-60";
+const look = "focus-ring shrink-0 whitespace-nowrap rounded-lg border px-3 py-1.5 text-sm font-medium disabled:opacity-60";
 
 /* The API has no cancel action, so this asks the airline to cancel through the request's messages. */
 export default function CancelRequest({ request, wide, onDone }: { request: RequestView; wide?: boolean; onDone: () => void }) {

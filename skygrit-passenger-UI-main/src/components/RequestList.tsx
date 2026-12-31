@@ -25,7 +25,7 @@ export default function RequestList({ requests, asked, onChange }: { requests: R
                 <td className="px-6 py-5 font-medium text-slate-800">{r.reference}</td>
                 <td className="px-6 py-5 text-slate-800">{day(r.submittedAt)}<br /><span className="text-xs text-slate-500">{clockTime(r.submittedAt)}</span></td>
                 <td className="px-6 py-5">{badge(r)}</td>
-                <td className="px-6 py-5"><Link to={`/requests/${r.reference}`} aria-label={`View ${r.reference}`} className={link}>View</Link><span className="ml-4">{cancel(r)}</span></td>
+                <td className="px-6 py-5"><div className="flex items-center justify-between gap-10"><Link to={`/requests/${r.reference}`} aria-label={`View ${r.reference}`} className={link}>View</Link>{cancel(r)}</div></td>
               </tr>))}</tbody>
           </table>
         </div>
